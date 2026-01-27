@@ -5,19 +5,14 @@
 <h1 style="text-align: center">DataEngine</h1>
 
 
-[![Made by M&M Software](https://img.shields.io/badge/Made_by_M%26M_Software-364955?style=flat-square)](https://www.mm-software.com/)
-[![Apache License](https://img.shields.io/badge/License-Apache-364955.svg?style=flat-square)](https://www.apache.org/licenses/)
-
-
-### Welcome to the DataEngine Community!
-
-DataEngine is a .NET-based service that dynamically generates complete Asset Administration Shell (AAS) structure by combining standardized templates with real-time data. It acts as an orchestration layer that transforms static AAS templates (from a template repository/template registry) into live, populated shells ready for visualization or API consumption.
-
-- DataEngine is compatible with AAS version 3.0.
 
 ## What Is DataEngine For?
 
-DataEngine is designed to act as the core orchestration layer in an AAS ecosystem. It serves UI applications and API consumers that need ready-to-use AAS shells, submodels, or submodel elements without manually assembling data from multiple sources. By abstracting template handling and data retrieval, DataEngine simplifies the consumption of AAS (Asset Administration Shell).
+DataEngine is a .NET-based integration service for AAS ecosystems. It provides UI applications and API consumers with ready-to-use Asset Administration Shells (AAS), submodels, and submodel elements without requiring manual data assembly from multiple sources. By combining standardized templates from a template repository or registry with real-time data, DataEngine dynamically generates complete, populated AAS structures for visualization or API consumption. This abstraction of template handling and data retrieval simplifies the overall consumption of AAS.
+
+
+- DataEngine is compatible with AAS version 3.0.
+
 
 ## What Problem Does DataEngine Solve?
 
