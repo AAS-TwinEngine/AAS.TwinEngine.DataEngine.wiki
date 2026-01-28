@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./attachments/MM_Logo.svg" alt="M&M Software Logo" width="160">
+  <img src="https://raw.githubusercontent.com/AAS-TwinEngine/.github/refs/heads/main/profile/images/aas.te.logotext.white.png" alt="AAS TwinEngine Logo"/>
 </p>
 
 <h1 style="text-align: center">DataEngine</h1>
