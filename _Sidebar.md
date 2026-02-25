@@ -1,7 +1,6 @@
 # Main
 
 *   [Home](Home)
-
 *   [Feature Overview](Feature-Overview)
 
 ## Getting Started
