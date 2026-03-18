@@ -42,3 +42,8 @@
 ## Contribution
 
 *   [Contributing Guide](https://github.com/AAS-TwinEngine/.github/blob/main/CONTRIBUTING.md)
+
+
+## Support
+
+*   [Support](https://github.com/AAS-TwinEngine/.github/blob/main/SUPPORT.md)
