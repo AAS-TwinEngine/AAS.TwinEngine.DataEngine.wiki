@@ -49,6 +49,7 @@ DataEngine expects at least:
   - `semanticId` = template semantic reference (IDTA template ID).
 - For each submodel element:
   - A valid `semanticId` which the Plugin understands and can map to data fields.
+- After receiving the template from the Template Repository, DataEngine always overrides the `SubmodelKind` to `Instance` before returning the submodel to the client. 
 
 ### AAS Template Repository
 

@@ -10,6 +10,8 @@
 
     - DataEngine guarantees that the returned submodel always conforms to the original template structure.
 
+    - Before returning a submodel response, DataEngine normalizes `SubmodelKind` to `Instance`.
+
 *   ### Plugin-based value resolution
 
     DataEngine relies on external Plugin APIs to resolve runtime data required for AAS responses.
