@@ -26,6 +26,9 @@
     *   [Submodel Element Collection](Submodel-Element-Collection)
     *   [Submodel Element List](Submodel-Element-List)
     *   [Entity](Entity)
+*   Security
+    *   [Authentication Authorization](Authentication-Authorization)
+    *   [Securing Basyx Registry/Reposioty](Securing-BaSyx-Registry-Repository)
 
 ## Getting Started with Developing
 
