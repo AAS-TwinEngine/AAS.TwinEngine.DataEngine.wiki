@@ -1,231 +1,529 @@
-### Key configuration sections (DataEngine)
+# DataEngine Configuration
+---
 
-### PluginConfig
+## Configuration Versions at a Glance
 
-#### Plugins
+The DataEngine supports two configuration schemas:
 
-Responsible for providing details of all available plugins that extend the Data Engine functionality. Plugins must implement and conform to the defined plugin contract (see [Plugin Documentation](https://github.com/AAS-TwinEngine/AAS.TwinEngine.DataEngine/wiki/Plugin)) to ensure compatibility and proper integration with the Data Engine.
+| | V2 (Current) | V1 (Legacy) |
+| --- | --- | --- |
+| **Status** | **Recommended** | Deprecated - will be removed in v2.0.0 |
+| **Structure** | Hierarchical, grouped by domain | Flat, all sections at root level |
+| **Top-level sections** | `General`, `Plugins`, `TemplateManagement`, `RegistrySettings` | `PluginConfig`, `AasEnvironment`, `Semantics`, `HttpRetryPolicyOptions`, `TemplateMappingRules`, `AasRegistryPreComputed`, `HeaderForwarding`, ... |
+| **Header mappings** | Co-located with each service endpoint / plugin instance | Centralized under `HeaderForwarding` |
+| **Retry policies** | Per-domain (`Plugins:ResiliencePolicies`, `TemplateManagement:ResiliencePolicies`) with exponential backoff | Per-provider under `HttpRetryPolicyOptions` (fixed delay) |
+| **Service endpoints** | Separate endpoints for each template repository, registry | Single `AasEnvironmentRepositoryBaseUrl` for all |
+
+---
+
+## Backward Compatibility
+
+The DataEngine provides **full backward compatibility** for V1 configurations. You do **not** need to migrate immediately - existing V1 `appsettings.json` files continue to work without modification.
+
+**How it works:**
+
+1. On startup, the engine checks whether the configuration contains any V2 section (`General`, `Plugins:Instances`, or `TemplateManagement`).
+2. If **none** of these sections exist, V1 mode is detected and built-in **legacy adapters** automatically translate V1 keys into V2 internal models.
+3. If **any** V2 section exists, V2 mode is used and standard section binding applies.
+
+> **Important:**
+> - V1 configuration is deprecated and will be removed in a future major release (v2.0.0).
+> - **Do not mix V1 and V2 sections** in the same configuration file. The system detects the version based on the presence of V2 sections - if any V2 section exists, all V1-only sections are ignored.
+> - New deployments should use V2.
+
+---
+
+## V2 Configuration (Current - Recommended)
+
+V2 organizes settings into four logical top-level groups plus a standalone conflict-resolution section:
+
+| Section | Purpose |
+| --- | --- |
+| `General` | Cross-cutting concerns: logging, telemetry, allowed hosts, API base path, header sanitization, customer domain |
+| `Plugins` | Plugin instances, multi-language settings, retry policies, semantic indexing |
+| `TemplateManagement` | Template mapping rules, semantics, repository/registry endpoints, retry policies |
+| `RegistrySettings` | Registry precomputation scheduling |
+| `MultiPluginConflictOption` | Multi-plugin conflict resolution strategy |
+
+---
+
+### General
+
+Cross-cutting settings that apply globally to the DataEngine.
+
+**Section path:** `General`
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `CustomerDomainUrl` | string (URI) | - | Customer-specific domain URL used for submodel ID generation. This domain becomes part of generated identifiers. |
+| `DataEngineRepositoryBaseUrl` | string (URI) | - | Base URL where the DataEngine API itself is hosted. Optional - only needed if the engine must reference its own URL. |
+| `AllowedHosts` | string | `"*"` | Semicolon-separated list of allowed host headers. Use `*` to allow all. |
+
+#### General > ApiConfiguration
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `BasePath` | string | `""` | Optional base path prefix if the service runs behind a reverse proxy (e.g., `/api`). |
+
+#### General > HeaderSanitization
+
+Configures header value validation before forwarding requests to downstream services.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `MaxHeaderSize` | number | `8192` | Maximum allowed header value size in bytes. |
+| `MaxHeaderNameSize` | number | `256` | Maximum allowed header name size in bytes. |
+| `AllowedCharacters:HeaderNames` | string (regex) | `"^[a-zA-Z0-9\\-_]+$"` | Regex pattern for allowed header name characters. |
+| `AllowedCharacters:HeaderValues` | string (regex) | `"^[\\x20-\\x7E]+$"` | Regex pattern for allowed header value characters. |
+| `BlockedPatterns` | array | `["\\r\|\\n", "\\x00", "<script"]` | List of regex patterns to block in header values. |
+
+#### General > OpenTelemetry
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `OtlpEndpoint` | string | `"http://localhost:4317"` | OTLP collector endpoint for traces, metrics, and logs. |
+| `ServiceName` | string | `"TwinEngine"` | Service name reported in telemetry. |
+| `ServiceVersion` | string | `"1.0.0"` | Service version label reported in telemetry. |
+
+#### General > Logging
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `LogLevel:Default` | string | `"Information"` | Default logging level. |
+| `LogLevel:Microsoft.AspNetCore` | string | `"Warning"` | Override for ASP.NET Core framework logs. |
+
+#### General > Serilog
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `Using` | array | `["Serilog.Sinks.Console", "Serilog.Sinks.File"]` | Enabled Serilog sinks. |
+| `MinimumLevel:Default` | string | `"Information"` | Default Serilog log level. |
+| `MinimumLevel:Override` | object | `{ "Microsoft": "Warning", "System": "Error" }` | Namespace-specific log level overrides. |
+| `WriteTo` | array | `[...]` | Sink configurations (Console, File, etc.). |
+| `Enrich` | array | `["FromLogContext", "WithThreadId"]` | Enrichers added to all log events. |
+| `Properties` | object | `{ "Application": "DataEngine" }` | Static properties added to every log entry. |
+
+---
+
+### Plugins
+
+Configures plugin instances, multi-language handling, semantic indexing, and resilience policies for plugin communication. Plugins must implement the defined plugin contract (see [Plugin Documentation](https://github.com/AAS-TwinEngine/AAS.TwinEngine.DataEngine/wiki/Plugin)).
+
+**Section path:** `Plugins`
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `SubmodelElementIndexContextPrefix` | string | `"_aastwinengineindex_"` | Prefix for internally generated semantic IDs for indexed elements in SubmodelCollections/SubmodelLists. Must be understood by plugins. |
+
+#### Plugins > MultiLanguageProperty
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `DefaultLanguages` | array | `[]` | Language codes (e.g., `["de", "en"]`) to request by default for multi-language properties. |
+| `SemanticPostfixSeparator` | string | `"_"` | Separator between base semantic ID and language postfix (e.g., `PropertyName_en`). |
+
+#### Plugins > ResiliencePolicies > Retry
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `MaxRetryAttempts` | number | `4` | Maximum number of retry attempts when calling a plugin. |
+| `DelayInSeconds` | number | `7` | Base delay in seconds between retries. |
+| `BackoffMultiplier` | double | `2.0` | Multiplier applied to the delay for exponential backoff between retries. |
+
+#### Plugins > Instances[]
+
+Each element defines a registered plugin instance. The `Name` must be unique across all plugins.
+
+| Key | Type | Description |
+| --- | --- | --- |
+| `Name` | string | Unique identifier for the plugin. Used for discovery, selection, and logging. |
+| `baseUrl` | string (URI) | Base URL of the plugin's API service. |
+| `headerMappings` | array | Header forwarding rules for this plugin (see [HeaderMappings](#header-mappings-object) below). |
+
+##### Header Mappings Object
+
+Each entry in a `headerMappings` array defines how an incoming request header is forwarded to the downstream service.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `source` | string | - | Name of the incoming request header to read. |
+| `target` | string | - | Name of the outgoing header to write on the forwarded request. |
+| `required` | boolean | `false` | If `true`, the request fails when this header is missing from the incoming request. |
+
+---
+
+### TemplateManagement
+
+Manages template mapping, semantic configuration, and connections to AAS template repositories and registries.
+
+**Section path:** `TemplateManagement`
+
+#### TemplateManagement > ResiliencePolicies > Retry
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `MaxRetryAttempts` | number | `4` | Maximum retry attempts for template/registry calls. |
+| `DelayInSeconds` | number | `7` | Base delay in seconds between retries. |
+| `BackoffMultiplier` | double | `2.0` | Multiplier for exponential backoff. |
+
+#### TemplateManagement > TemplateMappingRules
+
+Defines the mapping rules between incoming API request IDs and AAS template identifiers. The DataEngine uses these rules to automatically select the correct template.
+
+##### SubmodelTemplateMappings[]
+
+> **Note:** The `pattern` array supports **regex patterns** for flexible route matching.
 
 | Key | Type | Example | Description |
 | --- | --- | --- | --- |
-| `Plugins` | array | `[{ ... }]` | List of available plugins. Plugins listed here can be discovered and called by the Data Engine. |
+| `templateId` | string | `"https://admin-shell.io/idta/SubmodelTemplate/DigitalNameplate/3/0"` | URI of the submodel template (must exist in the template repository). |
+| `pattern` | array | `["Nameplate", "DigitalNamePlate"]` | Route patterns (strings or regex). When a requested ID matches any pattern, the corresponding `templateId` is selected. |
 
-#### Plugin (Plugins[])
-
-| Key | Type | Example | Description |
-| --- | --- | --- | --- |
-| `PluginName` | string | `"DPPplugin"` | Unique identifier for the plugin within the system. This name is used internally for plugin discovery, selection, and logging. Must be unique across all registered plugins. |
-| `PluginUrl` | string | `"https://localhost:5058"` | Base URL endpoint of the plugin's API service. The Data Engine uses this URL to communicate with the plugin for operations like data retrieval. Must be a valid, accessible HTTP/HTTPS endpoint. |
-
-### AasEnvironment
-
-Defines the connection endpoints for AAS (Asset Administration Shell) repositories and registries. These settings tell the Data Engine where to find template data, registry information, and other AAS resources.
-
-| Key | Type | Default | Example | Description |
-| --- | -- | --- | -- | ---- |
-| `DataEngineRepositoryBaseUrl` | string | - | `"https://localhost:5059"` | Base URL where the Data Engine API itself is hosted. This is the root address for all Data Engine operations. |
-| `AasEnvironmentRepositoryBaseUrl` | string | - | `"http://localhost:8081"` | Base URL of the AAS environment repository (also known as the **Template Repository**). This service stores shell and submodel template data. The example value is from a BaSyx environment where it points to the `aas-environment` container. |
-| `SubModelRepositoryPath` | string | `"submodels"` |- | Path added to the repository base URL to access submodels. Combined with `AasEnvironmentRepositoryBaseUrl` to form the full submodel endpoint. |
-| `AasRegistryBaseUrl` | string | - | `"http://localhost:8082"` | Base URL of the AAS Registry service. This service manages shell descriptor templates and enables shell discovery. |
-| `AasRegistryPath` | string | `"shell-descriptors"` | - | Path added to the registry base URL to access shell descriptors. Used with `AasRegistryBaseUrl` to query shell information. |
-| `SubModelRegistryBaseUrl` | string | - | `"http://localhost:8083"` | Base URL of the Submodel Registry service. This service manages submodel descriptor data and submodel discovery. |
-| `SubModelRegistryPath` | string | `"submodel-descriptors"` | - | Path added to `SubModelRegistryBaseUrl` to access submodel descriptors. |
-| `AasRepositoryPath` | string | `"shells"` | - | Path added to the repository base URL to access AAS shells. |
-| `SubmodelRefPath` | string | `"submodel-refs"` | - | Path added to access submodel references within a shell template. |
-| `CustomerDomainUrl` | string | - | `"https://mm-software.com"` | Customer-specific domain URL used for submodel ID generation based on the AAS ID. This domain becomes part of generated identifiers. |
-
-
-### TemplateMappingRules
-
-Defines the mapping rules between incoming API request IDs and AAS template identifiers. This configuration enables the Data Engine to automatically select the appropriate template based on the requested ID, facilitating dynamic template resolution and routing.
-
-#### SubmodelTemplateMappings
-
-| Key | Type | Example | Description |
-| --- | --- | ----- | ------ |
-| `SubmodelTemplateMappings` | array | `[{ ... }]` | Array of submodel template mapping configurations. Each mapping establishes a relationship between route patterns and submodel template IDs, enabling the Data Engine to automatically resolve and apply the correct template during API requests. |
-
-#### SubmodelTemplateMapping (SubmodelTemplateMappings[])
-
-> **Note:** The `pattern` array supports **regex patterns** for flexible route matching, enabling powerful pattern-based template selection.
+##### ShellTemplateMappings[]
 
 | Key | Type | Example | Description |
 | --- | --- | --- | --- |
-| `templateId` | string | `"https://admin-shell.io/idta/SubmodelTemplate/DigitalNameplate/3/0"` | Unique identifier (URI) of the submodel template conforming to AAS specification standards. This ID references the specific template structure. The template structure must be present in the template repository. |
-| `pattern` | array | `["Nameplate", "DigitalNamePlate"]` | Array of route patterns (strings or regex) used to match incoming API request paths. When a requested ID matches any pattern in this array, the corresponding `templateId` is selected. |
+| `templateId` | string | `"https://mm-software.com/aas/aasTemplate"` | URI of the AAS shell template. |
+| `pattern` | array | `[""]` | Route patterns for shell template selection. Empty string `""` represents the default template. |
 
-#### ShellTemplateMappings
+##### AasIdExtractionRules[]
 
-| Key | Type | Example | Description |
+Defines how to extract the Asset Reference (product ID) from the incoming `shellIdentifier`.
+The DataEngine evaluates rules **in order** — the first rule that successfully extracts and validates a value wins.
+
+Two extraction strategies are supported:
+
+- **Regex** — Applies a regex pattern with capture groups. `Index` specifies which capture group to extract (1-based).
+- **Split** — Splits the identifier by a separator character. `Index` specifies the segment to pick (1-based). Optionally, `EndIndex` can specify a range of segments to join back together.
+
+When multiple rules are configured, each rule **must** include a `ValidationPattern` — a regex that validates the extracted value. If validation fails, the engine skips to the next rule. This enables ordered fallback from more specific patterns to more general ones.
+
+A single rule does not require `ValidationPattern`.
+
+| Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `ShellTemplateMappings` | array | `[{ ... }]` | Array of AAS shell template mapping configurations. Defines how incoming requests are mapped to specific Asset Administration Shell templates, enabling template-based shell creation and management. |
+| `Strategy` | enum | Yes | `Regex` or `Split`. |
+| `Pattern` | string | Yes | Regex pattern (for `Regex` strategy) or separator character (for `Split` strategy). |
+| `Index` | int | Yes | Capture group number (for `Regex`, 1-based) or segment index (for `Split`, 1-based). |
+| `EndIndex` | int? | No | End segment index for `Split` range extraction (1-based, inclusive). Segments from `Index` to `EndIndex` are joined with the separator. |
+| `ValidationPattern` | string? | Conditional | Regex to validate the extracted value. **Required when multiple rules are configured.** |
+| `Description` | string? | No | Human-readable label for diagnostics and logging. |
 
-#### ShellTemplateMapping (ShellTemplateMappings[])
+**Example: Multi-rule fallback**
 
-| Key | Type | Example | Description |
+```json
+"AasIdExtractionRules": [
+  {
+    "Strategy": "Regex",
+    "Pattern": "^https?://[^/]+/ids/submodel/([^/]+/[^/]+)(?:/|$)",
+    "Index": 1,
+    "ValidationPattern": "^[0-9\\-/]+$",
+    "Description": "Multi-segment IDs like '2000-2201/353-000'"
+  },
+  {
+    "Strategy": "Regex",
+    "Pattern": "^https?://[^/]+/ids/submodel/([^/]+)(?:/|$)",
+    "Index": 1,
+    "ValidationPattern": "^[0-9\\-]+$",
+    "Description": "Single-segment IDs like '2000-2201'"
+  },
+  {
+    "Strategy": "Split",
+    "Pattern": "/",
+    "Index": 5,
+    "EndIndex": 6,
+    "ValidationPattern": "^[0-9\\-/]+$",
+    "Description": "Fallback: split by '/' and join segments 5-6"
+  }
+]
+```
+
+**Example: Single rule (no ValidationPattern needed)**
+
+```json
+"AasIdExtractionRules": [
+  {
+    "Strategy": "Split",
+    "Pattern": "/",
+    "Index": 6,
+    "Description": "Default: split by '/' and take segment 6"
+  }
+]
+```
+
+#### TemplateManagement > Semantics
+
+| Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `templateId` | string | `"https://mm-software.com/aas/aasTemplate"` | Unique identifier (URI) of the AAS shell template. This ID references the shell structure definition, including supported submodels for that shell. This template provides the available submodel details for the requested ID. |
-| `pattern` | array | `[""]` | Array of route patterns for matching incoming requests to this shell template. An empty string `""` typically represents the default/root template. Supports regex patterns for advanced matching scenarios. Multiple patterns can be defined to map different routes to the same shell template. |
+| `InternalSemanticId` | string | `"InternalSemanticId"` | Key used to detect internally generated semantic IDs in submodel templates. When found, the DataEngine uses that ID instead of generating a new one. |
 
-#### AasIdExtractionRules
+#### TemplateManagement > Service Endpoints
 
-| Key | Type | Example | Description |
+V2 defines **separate endpoints** for each template repository and registry, each with its own base URL and header mappings. This enables independent authentication and routing per service.
+
+**Available endpoints:**
+
+| Key | Purpose |
+| --- | --- |
+| `AasTemplateRepository` | AAS template repository (stores AAS shell templates) |
+| `SubmodelTemplateRepository` | Submodel template repository (stores submodel templates) |
+| `ConceptDescriptionTemplateRepository` | Concept description template repository |
+| `AasTemplateRegistry` | AAS Registry service (shell descriptor discovery) |
+| `SubmodelTemplateRegistry` | Submodel Registry service (submodel descriptor discovery) |
+
+Each endpoint object has the same structure:
+
+| Key | Type | Description |
+| --- | --- | --- |
+| `Name` | string | Logical name of the service (used for HttpClient registration). |
+| `baseUrl` | string (URI) | Base URL of the service. |
+| `headerMappings` | array | Header forwarding rules (same schema as [HeaderMappings](#header-mappings-object)). |
+
+---
+
+### RegistrySettings
+
+Controls precomputation behavior for AAS Registry data. Precomputation caches registry data on a schedule to improve response times.
+
+**Section path:** `RegistrySettings`
+
+#### RegistrySettings > PreComputed
+
+| Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `AasIdExtractionRules` | array | `[{ ... }]` | Array of rules defining how to extract AAS identifiers from the requested ID. These rules enable flexible ID extraction strategies to support different URL structures and naming conventions. |
+| `Enabled` | boolean | `false` | When `true`, shell descriptors are fetched and cached according to the `Schedule`. When `false`, all registry queries are on-demand. |
+| `Schedule` | string | `"0 */3 * * * *"` | Cron expression for refreshing cached data. Format: `second minute hour day month weekday` (6-field). Example: `"0 */3 * * * *"` = every 3 minutes. |
 
-#### AasIdExtractionRule (AasIdExtractionRules[])
-
-| Key | Type | Example | Description |
-| --- | --- | --- | --- |
-| `Pattern` | string | `"Regex"` | Extraction strategy used to parse and extract the AAS ID. |
-| `Index` | number | `6` | Zero-based index position used by the extraction strategy to locate the AAS ID. For example, when using `"Split"` pattern with separator `"/"`, an index of `6` extracts the 7th segment from the split result. The meaning varies based on the `Pattern` strategy employed. |
-| `Separator` | string | `"/"` | Character or string used as a delimiter during extraction. For split-based strategies, this defines where to break the input string. Common values include `"/"` for URL paths, `":"` for namespaced IDs, or custom separators matching your identifier format. |
+---
 
 ### MultiPluginConflictOption
 
-Defines the conflict resolution strategy when multiple plugins provide data for the same semantic ID. This is critical in multi-plugin scenarios where semantic ID collisions can occur.
+Defines the conflict resolution strategy when multiple plugins return data for the same semantic ID.
+
+**Section path:** `MultiPluginConflictOption`
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `HandlingMode` | string | `"TakeFirst"` | Strategy for resolving conflicts when multiple plugins return data with identical semantic IDs. **`TakeFirst`**: Uses the data from the first plugin defined (order based on plugin registration sequence). **`SkipConflictingIds`**: Ignores all conflicting semantic IDs, only including IDs that have a single unique source. **`ThrowError`**: Raises an exception when conflicts are detected and marks the `/healthz` endpoint as unhealthy. Choose based on your system's tolerance for data duplication and error handling requirements. |
+| `HandlingMode` | string | `"TakeFirst"` | **`TakeFirst`** - use data from the first registered plugin. **`SkipConflictingIds`** - ignore all conflicting IDs, keep only unique sources. **`ThrowError`** - raise an exception and mark `/healthz` as unhealthy. |
 
-### AasxExportOptions
+---
 
-Configures the AASX (Asset Administration Shell Exchange) package export functionality, defining where and how AAS packages are generated and stored.
+## V1 Configuration (Legacy - Deprecated)
 
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `RootFolder` | string | `"aasx"` | Root directory path where AASX package files are exported using the `/serialization` endpoint. The Data Engine writes the main `.xml` file inside this folder while generating the `.aasx` file. |
+> **Deprecation Notice:** V1 configuration is deprecated and will be removed in v2.0.0. Use [V2 Configuration](#v2-configuration-current--recommended) for new deployments. Existing V1 configurations continue to work via automatic migration adapters.
 
-### AasRegistryPreComputed
+V1 uses flat, top-level sections with no hierarchical grouping. All settings sit at the root of `appsettings.json`.
 
-Controls the precomputation behavior for AAS Registry data. Enabling precomputation can significantly improve performance by avoiding real-time registry queries, especially useful for large-scale deployments with many shell descriptors.
+### V1 Section Reference
 
-| Key | Type | Default | Example | Description |
-| --- | --- | --- | --- | --- |
-| `IsPreComputed` | boolean | `false` | `true` | Determines whether the system should use precomputed registry data instead of querying the registry in real-time. When `true`, shell descriptors are fetched and cached according to the `ShellDescriptorCron` schedule, reducing registry load and improving response times. When `false`, all registry queries are performed on-demand. Enable for production environments with stable registry data. |
-| `ShellDescriptorCron` | string | - | `"0 */3 * * * *"` | Cron expression defining the schedule for refreshing precomputed shell descriptor data. Only applies when `IsPreComputed` is `true`. Format: `second minute hour day month weekday` (6-field cron). Example: `"0 */3 * * * *"` runs every 3 minutes. Adjust frequency based on how often your registry data changes and acceptable data staleness. More frequent updates increase registry load but provide fresher data. |
+<details>
+<summary><strong>PluginConfig</strong> - Plugin definitions</summary>
 
-### Semantics
+| Key | Type | Description |
+| --- | --- | --- |
+| `Plugins[].PluginName` | string | Unique plugin identifier. |
+| `Plugins[].PluginUrl` | string (URI) | Plugin API endpoint. |
 
-Configures semantic ID generation and handling conventions used throughout the Data Engine. These settings ensure consistent semantic ID structures and enable proper handling of multi-language properties and internal indexing.
+</details>
 
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `MultiLanguageSemanticPostfixSeparator` | string | `"_"` | Character or string used as a separator between the base semantic ID and language code postfix for multi-language properties. For example, with separator `"_"` and language `"en"`, a semantic ID like `"PropertyName"` becomes `"PropertyName_en"`. This enables language-specific property identification while maintaining a consistent naming pattern. |
-| `SubmodelElementIndexContextPrefix` | string | `"_aastwinengineindex_"` | Prefix added to internally generated semantic IDs for indexed elements within SubmodelCollections and SubmodelLists. The prefix should be distinctive and understood by plugins. Example: if `contentInformation` has two collections, the Data Engine requests the second collection (index 2) using a semantic ID like `contentInformationSemanticId_aastwinengineindex_ 2`. |
-| `InternalSemanticId` | string | `"InternalSemanticId"` | Special key identifier used to detect and flag internally generated semantic IDs within submodel templates. If an internal semantic ID is found in a submodel template, the Data Engine uses that semantic ID instead of generating a new one for the submodel element. |
+<details>
+<summary><strong>AasEnvironment</strong> - AAS repository & registry URLs</summary>
 
-### HttpRetryPolicyOptions
+| Key | Type | Description |
+| --- | --- | --- |
+| `DataEngineRepositoryBaseUrl` | string (URI) | DataEngine's own base URL. |
+| `AasEnvironmentRepositoryBaseUrl` | string (URI) | Template repository URL. |
+| `AasRegistryBaseUrl` | string (URI) | AAS Registry URL. |
+| `SubModelRegistryBaseUrl` | string (URI) | Submodel Registry URL. |
+| `CustomerDomainUrl` | string (URI) | Customer domain for ID generation. |
 
-Adds a retry policy. If the Data Engine finds a service is not available, it retries the call before returning a response.
+</details>
 
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `TemplateProvider:MaxRetryAttempts` | number | `3` | Maximum retry attempts when fetching templates. |
-| `TemplateProvider:DelayInSeconds` | number | `10` | Delay in seconds between retries for templates. |
-| `PluginDataProvider:MaxRetryAttempts` | number | `3` | Maximum retry attempts for plugin calls. |
-| `PluginDataProvider:DelayInSeconds` | number | `10` | Delay in seconds between retries for plugin calls. |
-| `SubmodelDescriptorProvider:MaxRetryAttempts` | number | `3` | Maximum retry attempts for registry descriptor calls. |
-| `SubmodelDescriptorProvider:DelayInSeconds` | number | `10` | Delay in seconds between retries for registry descriptor calls. |
+<details>
+<summary><strong>TemplateMappingRules</strong> - Template matching rules</summary>
 
-### OpenTelemetry
+`SubmodelTemplateMappings` and `ShellTemplateMappings` share the same structure as V2 `TemplateManagement:TemplateMappingRules`. See [TemplateMappingRules](#templatemanagement--templatemappingrules).
 
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `OtlpEndpoint` | string | `"http://localhost:4317"` | OTLP collector endpoint. |
-| `ServiceName` | string | `"TwinEngine"` | Service name in traces/metrics/logs. |
-| `ServiceVersion` | string | `"1.0.0"` | Service version label. |
+`AasIdExtractionRules` uses a different schema in V1:
 
-### ApiConfiguration
+| Key | Type | Description |
+| --- | --- | --- |
+| `Pattern` | string | Strategy name (e.g., `"Split"`). In V2 this became `Strategy`. |
+| `Index` | number | 0-based index. In V2 this is **1-based**. |
+| `Separator` | string | Delimiter character. In V2 this became `Pattern`. |
 
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `BasePath` | string | `""` | Optional base path if the service is hosted behind a reverse proxy (e.g., `/api`). |
+See [AasIdExtractionRules migration](#key-renames-and-restructuring) for full mapping.
 
-### Logging
+</details>
+
+<details>
+<summary><strong>Semantics</strong> - Semantic ID settings</summary>
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `LogLevel:Default` | string | `"Information"` | Default logging level for the application. |
-| `LogLevel:Microsoft.AspNetCore` | string | `"Warning"` | Override for ASP.NET Core logs. |
+| `MultiLanguageSemanticPostfixSeparator` | string | `"_"` | Separator for language-specific semantic IDs. |
+| `SubmodelElementIndexContextPrefix` | string | `"_aastwinengineindex_"` | Prefix for indexed element semantic IDs. |
+| `InternalSemanticId` | string | `"InternalSemanticId"` | Key for detecting internal semantic IDs. |
 
-### Serilog
+</details>
 
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `Using` | array | `["Serilog.Sinks.Console","Serilog.Sinks.File"]` | Enabled sinks. |
-| `MinimumLevel:Default` | string | `"Information"` | Default log level. |
-| `MinimumLevel:Override` | object | `{ "Microsoft": "Warning", "System": "Error" }` | Namespace overrides. |
-| `WriteTo` | array | `[...]` | Sink configurations. |
-| `Enrich` | array | `["FromLogContext","WithThreadId"]` | Enrichers for log events. |
-| `Properties` | object | `{ "Application": "DataEngine" }` | Static properties added to each log. |
-
-### AllowedHosts
+<details>
+<summary><strong>HttpRetryPolicyOptions</strong> - Retry policies (per provider)</summary>
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `AllowedHosts` | string | `"*"` | Allowed host headers. Use `*` to allow all. |
+| `TemplateProvider:MaxRetryAttempts` | number | `3` | Max retries for template calls. |
+| `TemplateProvider:DelayInSeconds` | number | `10` | Delay between template retries. |
+| `PluginDataProvider:MaxRetryAttempts` | number | `3` | Max retries for plugin calls. |
+| `PluginDataProvider:DelayInSeconds` | number | `10` | Delay between plugin retries. |
+| `SubmodelDescriptorProvider:MaxRetryAttempts` | number | `3` | Max retries for registry calls. |
+| `SubmodelDescriptorProvider:DelayInSeconds` | number | `10` | Delay between registry retries. |
 
-## Configuration Overview
+</details>
 
-The DataEngine can be configured using two complementary approaches:
+<details>
+<summary><strong>AasRegistryPreComputed</strong> - Registry caching</summary>
 
-1. **Environment Variables** - Recommended for production deployments in containerized environments
-2. **Configuration Files** - `appsettings.json` and environment-specific variants (`appsettings.development.json`, `appsettings.production.json`, etc.)
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `IsPreComputed` | boolean | `false` | Enable precomputed registry data. |
+| `ShellDescriptorCron` | string | `"0 */3 * * * *"` | Cron schedule for cache refresh. |
 
-Both methods can be used together. Configuration sections are mapped using hierarchical naming conventions with `:` (colon) as the separator in environment variables.
+</details>
 
-### Configuration File Locations
+<details>
+<summary><strong>HeaderForwarding</strong> - Header sanitization & mapping</summary>
 
-- DataEngine: `AAS.TwinEngine.DataEngine/appsettings.json`
-- Test Plugin: `AAS.TwinEngine.Plugin.TestPlugin/appsettings.json`
+| Key | Type | Description |
+| --- | --- | --- |
+| `HeaderSanitization` | object | Sanitization rules (same as V2 `General:HeaderSanitization`). |
+| `HeaderMappings:TemplateRepository` | array | Header rules for the template repository. |
+| `HeaderMappings:TemplateRegistry` | array | Header rules for the template registry. |
+| `HeaderMappings:Plugins:{PluginName}` | array | Header rules per plugin (keyed by `PluginName`). |
 
-**Environment-Specific Files:**
-- Local Development: Use `appsettings.development.json` to override settings for your local environment
-- Production: Use `appsettings.production.json` and mount it into the container, or use environment variables
+</details>
 
-### Quick Start Example: Configuring Plugins
+---
 
-Below is an example of how to configure the same plugin using both methods.
+## V1 to V2 Migration Guide
 
-#### Method 1: appsettings.json
+### Migration Mapping Table
+
+| V1 Section / Key | V2 Section / Key | Notes |
+| --- | --- | --- |
+| `ApiConfiguration` | `General:ApiConfiguration` | Moved under `General`. |
+| `AasEnvironment:CustomerDomainUrl` | `General:CustomerDomainUrl` | Moved under `General`. |
+| `AasEnvironment:DataEngineRepositoryBaseUrl` | `General:DataEngineRepositoryBaseUrl` | Moved under `General`. |
+| `AasEnvironment:AasEnvironmentRepositoryBaseUrl` | `TemplateManagement:TemplateRepository:baseUrl` | Now a named service endpoint. |
+| `AasEnvironment:AasRegistryBaseUrl` | `TemplateManagement:AasTemplateRegistry:baseUrl` | Now a named service endpoint. |
+| `AasEnvironment:SubModelRegistryBaseUrl` | `TemplateManagement:SubmodelTemplateRegistry:baseUrl` | Now a named service endpoint. |
+| `PluginConfig:Plugins[].PluginName` | `Plugins:Instances[].Name` | Property renamed. |
+| `PluginConfig:Plugins[].PluginUrl` | `Plugins:Instances[].baseUrl` | Property renamed. |
+| `HeaderForwarding:HeaderMappings:Plugins:{name}` | `Plugins:Instances[].headerMappings` | Co-located with each plugin instance. |
+| `HeaderForwarding:HeaderMappings:TemplateRepository` | `TemplateManagement:TemplateRepository:headerMappings` | Co-located with the endpoint. |
+| `HeaderForwarding:HeaderMappings:TemplateRegistry` | `TemplateManagement:AasTemplateRegistry:headerMappings` | Co-located with the endpoint. |
+| `HeaderForwarding:HeaderSanitization` | `General:HeaderSanitization` | Moved under `General`. |
+| `Semantics:MultiLanguageSemanticPostfixSeparator` | `Plugins:MultiLanguageProperty:SemanticPostfixSeparator` | Moved to plugins section. |
+| `Semantics:SubmodelElementIndexContextPrefix` | `Plugins:SubmodelElementIndexContextPrefix` | Moved to plugins section. |
+| `Semantics:InternalSemanticId` | `TemplateManagement:Semantics:InternalSemanticId` | Moved to template management. |
+| `MultiLanguageProperty:DefaultLanguages` | `Plugins:MultiLanguageProperty:DefaultLanguages` | Moved to plugins section. |
+| `TemplateMappingRules` | `TemplateManagement:TemplateMappingRules` | Moved under `TemplateManagement`. |
+| `TemplateMappingRules:AasIdExtractionRules[].Pattern` | `TemplateMappingRules:AasIdExtractionRules[].Strategy` | Renamed; was strategy name, now an enum (`Regex` \| `Split`). |
+| `TemplateMappingRules:AasIdExtractionRules[].Separator` | `TemplateMappingRules:AasIdExtractionRules[].Pattern` | Renamed; now holds the regex or separator. |
+| `TemplateMappingRules:AasIdExtractionRules[].Index` | `TemplateMappingRules:AasIdExtractionRules[].Index` | Changed from 0-based to **1-based**. |
+| — | `TemplateMappingRules:AasIdExtractionRules[].EndIndex` | **New.** End segment index for Split range extraction. |
+| — | `TemplateMappingRules:AasIdExtractionRules[].ValidationPattern` | **New.** Required when multiple rules are configured. |
+| — | `TemplateMappingRules:AasIdExtractionRules[].Description` | **New.** Optional diagnostic label. |
+| `HttpRetryPolicyOptions:PluginDataProvider` | `Plugins:ResiliencePolicies:Retry` | Unified retry config with backoff multiplier. |
+| `HttpRetryPolicyOptions:TemplateProvider` | `TemplateManagement:ResiliencePolicies:Retry` | Unified retry config with backoff multiplier. |
+| `AasRegistryPreComputed:IsPreComputed` | `RegistrySettings:PreComputed:Enabled` | Property renamed. |
+| `AasRegistryPreComputed:ShellDescriptorCron` | `RegistrySettings:PreComputed:Schedule` | Property renamed. |
+| `AllowedHosts` | `General:AllowedHosts` | Moved under `General`. |
+| `OpenTelemetry` | `General:OpenTelemetry` | Moved under `General`. |
+| `Serilog` | `General:Serilog` | Moved under `General`. |
+
+### Key Renames and Restructuring
+
+**Plugin instances** - property names changed:
+```
+V1: PluginConfig.Plugins[].PluginName  →  V2: Plugins.Instances[].Name
+V1: PluginConfig.Plugins[].PluginUrl   →  V2: Plugins.Instances[].baseUrl
+```
+
+**Registry precomputation** - section and property names changed:
+```
+V1: AasRegistryPreComputed.IsPreComputed      →  V2: RegistrySettings.PreComputed.Enabled
+V1: AasRegistryPreComputed.ShellDescriptorCron →  V2: RegistrySettings.PreComputed.Schedule
+```
+
+**Retry policies** - now include exponential backoff:
+```
+V1: HttpRetryPolicyOptions.TemplateProvider.MaxRetryAttempts  →  V2: TemplateManagement.ResiliencePolicies.Retry.MaxRetryAttempts
+V1: HttpRetryPolicyOptions.TemplateProvider.DelayInSeconds    →  V2: TemplateManagement.ResiliencePolicies.Retry.DelayInSeconds
+                                                                  V2: TemplateManagement.ResiliencePolicies.Retry.BackoffMultiplier (new)
+```
+
+**Header mappings** - moved from centralized `HeaderForwarding` to each service endpoint:
+```
+V1: HeaderForwarding.HeaderMappings.TemplateRepository[].Source  →  V2: TemplateManagement.TemplateRepository.headerMappings[].source
+V1: HeaderForwarding.HeaderMappings.Plugins.{name}[].Source      →  V2: Plugins.Instances[{index}].headerMappings[].source
+```
+
+**AasIdExtractionRules** - restructured with strategy-based extraction:
+```
+V1: AasIdExtractionRules[].Pattern (was strategy name)  →  V2: AasIdExtractionRules[].Strategy (enum: Regex | Split)
+V1: AasIdExtractionRules[].Separator                    →  V2: AasIdExtractionRules[].Pattern (regex or separator)
+V1: AasIdExtractionRules[].Index (0-based)              →  V2: AasIdExtractionRules[].Index (1-based)
+                                                            V2: AasIdExtractionRules[].EndIndex (new, for Split ranges)
+                                                            V2: AasIdExtractionRules[].ValidationPattern (new, for multi-rule fallback)
+                                                            V2: AasIdExtractionRules[].Description (new, diagnostic label)
+```
+
+---
+
+## Configuration Methods
+
+### Method 1: Configuration File (appsettings.json)
 
 ```json
 {
-  "PluginConfig": {
-    "Plugins": [
+  "Plugins": {
+    "Instances": [
       {
-        "PluginName": "DPPplugin",
-        "PluginUrl": "https://localhost:5058"
+        "Name": "DPPplugin",
+        "baseUrl": "https://localhost:5058",
+        "headerMappings": []
       },
       {
-        "PluginName": "SecondPlugin",
-        "PluginUrl": "https://localhost:5059"
+        "Name": "SecondPlugin",
+        "baseUrl": "https://localhost:5059",
+        "headerMappings": []
       }
     ]
   }
 }
 ```
 
-#### Method 2: Environment Variables
+### Method 2: Environment Variables
 
 ```bash
 # First plugin
-PluginConfig__Plugins__0__PluginName=DPPplugin
-PluginConfig__Plugins__0__PluginUrl=https://localhost:5058
+Plugins__Instances__0__Name=DPPplugin
+Plugins__Instances__0__baseUrl=https://localhost:5058
 
 # Second plugin
-PluginConfig__Plugins__1__PluginName=SecondPlugin
-PluginConfig__Plugins__1__PluginUrl=https://localhost:5059
+Plugins__Instances__1__Name=SecondPlugin
+Plugins__Instances__1__baseUrl=https://localhost:5059
 ```
 
-**Key mapping conventions for environment variables:**
+**Mapping conventions for environment variables:**
+
 - Hierarchical sections are separated by `__` (double underscore)
 - Array indices are specified with `__0__`, `__1__`, etc.
-- Colons in configuration keys are replaced with `__` (e.g., `LogLevel:Default` becomes `LogLevel__Default`)
+- Colons in configuration keys are replaced with `__`
 
 ---
+
 ## Typical Local Dev Flow
 
 1. Start or configure dependent AAS services (or mock them if necessary).
