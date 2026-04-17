@@ -120,12 +120,13 @@ The **AAS Registry** API exposes **Shell Descriptors**. It allows clients to:
 }
   ```
 
-### Shell Descriptor Template Requirements
+### Shell Descriptor Composition Requirements
 
-Template shells (in the template registry) must:
-- Have stable **AAS IDs** and **idShorts**.
-- Reference template submodels for each relevant aspect (e.g. Nameplate, Reliability).
-- Follow the AAS 3.0 structure so DataEngine can map them consistently.
+For shell descriptor composition, DataEngine requires:
+- Plugin metadata (`id`, `idShort`, `globalAssetId`, `specificAssetIds`) from `/shells-metadata`.
+- A resolvable `shellTemplateId` based on configured `ShellTemplateMappings`.
+- Shell details from AAS Repository (`GET /shells/{shellTemplateId}`), especially `assetInformation.assetKind`.
+- DataEngine runtime configuration to construct descriptor `protocolInformation.href`.
 
 ### Shell Descriptor Creation Modes 
 
@@ -133,23 +134,43 @@ DataEngine supports two ways of creating and keeping Shell Descriptors up to dat
 
 - **On Request**
   - When a client calls `GET /shell-descriptors` or `GET /shell-descriptors/{aasIdentifier}`,
-    DataEngine asks the **Plugin** for shell metadata (`/shells-metadata`),
-    fills a Shell Descriptor **template** from the template repository with that metadata,
+    DataEngine asks the **Plugin** for shell metadata (`/shells-metadata`).
+  - For each metadata item, DataEngine applies configured **ShellTemplateMappings** on the plugin `id`
+    to resolve `shellTemplateId`.
+  - DataEngine calls **AAS Repository** (`GET /shells/{shellTemplateId}`) to fetch shell details
+    (for example `assetInformation.assetKind`).
+  - DataEngine composes the shell descriptor from Plugin metadata + AAS Repository fields and builds
+    `protocolInformation` (including `href`) in DataEngine,
     and returns the computed descriptor(s) directly to the caller.
 
 - **Precomputed**
   - A background scheduler in DataEngine runs on a configured **cron** schedule.
-  - It calls the Plugin (`GET /shells-metadata`), transforms the metadata into Shell Descriptors
-    using the same template, and then synchronizes them with the **AAS Registry** via
+  - It calls the Plugin (`GET /shells-metadata`).
+  - For each metadata item, it resolves `shellTemplateId` using **ShellTemplateMappings**,
+    calls **AAS Repository** (`GET /shells/{shellTemplateId}`), composes the descriptor,
+    and then synchronizes it with the **AAS Registry** via
     `POST /shell-descriptors`, `PUT /shell-descriptors/{aasIdentifier}` and
     `DELETE /shell-descriptors/{aasIdentifier}`.
   - This keeps the external AAS Registry in sync with the Plugin data without user interaction.
 
-### Template Registry Endpoints Used
+### Downstream Endpoints Used
 
-- `GET /shell-descriptors` – to list shell templates.
-- `GET /shell-descriptors/{aasIdentifier}` – to get a specific shell template descriptor.
+- **AAS Repository**
+  - `GET /shells/{shellTemplateId}` – to fetch shell fields (for example `assetKind`) used in descriptor composition.
 
-These are configurable via `AasEnvironment` options.
+- **AAS Registry**
+  - `GET /shell-descriptors` – to read currently registered descriptors (precomputed sync).
+  - `POST /shell-descriptors` – to create new descriptors (precomputed sync).
+  - `PUT /shell-descriptors/{aasIdentifier}` – to update existing descriptors (precomputed sync).
+  - `DELETE /shell-descriptors/{aasIdentifier}` – to remove stale descriptors (precomputed sync).
+
+### Authentication Note
+
+In secured environments, DataEngine must use configured authentication for outbound calls to:
+- Plugin APIs
+- AAS Repository APIs
+- AAS Registry APIs
+
+These endpoints and credentials are configured via `AasEnvironment` and authentication configuration options.
 
 ---
