@@ -207,7 +207,6 @@ A single rule does not require `ValidationPattern`.
 | `Index` | int | Yes | Capture group number (for `Regex`, 1-based) or segment index (for `Split`, 1-based). |
 | `EndIndex` | int? | No | End segment index for `Split` range extraction (1-based, inclusive). Segments from `Index` to `EndIndex` are joined with the separator. |
 | `ValidationPattern` | string? | Conditional | Regex to validate the extracted value. **Required when multiple rules are configured.** |
-| `Description` | string? | No | Human-readable label for diagnostics and logging. |
 
 **Example: Multi-rule fallback**
 
@@ -217,23 +216,20 @@ A single rule does not require `ValidationPattern`.
     "Strategy": "Regex",
     "Pattern": "^https?://[^/]+/ids/submodel/([^/]+/[^/]+)(?:/|$)",
     "Index": 1,
-    "ValidationPattern": "^[0-9\\-/]+$",
-    "Description": "Multi-segment IDs like '2000-2201/353-000'"
+    "ValidationPattern": "^[0-9\\-/]+$"
   },
   {
     "Strategy": "Regex",
     "Pattern": "^https?://[^/]+/ids/submodel/([^/]+)(?:/|$)",
     "Index": 1,
-    "ValidationPattern": "^[0-9\\-]+$",
-    "Description": "Single-segment IDs like '2000-2201'"
+    "ValidationPattern": "^[0-9\\-]+$"
   },
   {
     "Strategy": "Split",
     "Pattern": "/",
     "Index": 5,
     "EndIndex": 6,
-    "ValidationPattern": "^[0-9\\-/]+$",
-    "Description": "Fallback: split by '/' and join segments 5-6"
+    "ValidationPattern": "^[0-9\\-/]+$"
   }
 ]
 ```
@@ -245,8 +241,7 @@ A single rule does not require `ValidationPattern`.
   {
     "Strategy": "Split",
     "Pattern": "/",
-    "Index": 6,
-    "Description": "Default: split by '/' and take segment 6"
+    "Index": 6
   }
 ]
 ```
@@ -414,13 +409,13 @@ See [AasIdExtractionRules migration](#key-renames-and-restructuring) for full ma
 | `ApiConfiguration` | `General:ApiConfiguration` | Moved under `General`. |
 | `AasEnvironment:CustomerDomainUrl` | `General:CustomerDomainUrl` | Moved under `General`. |
 | `AasEnvironment:DataEngineRepositoryBaseUrl` | `General:DataEngineRepositoryBaseUrl` | Moved under `General`. |
-| `AasEnvironment:AasEnvironmentRepositoryBaseUrl` | `TemplateManagement:TemplateRepository:baseUrl` | Now a named service endpoint. |
+| `AasEnvironment:AasEnvironmentRepositoryBaseUrl` | `TemplateManagement:AasTemplateRepository:baseUrl` | Applied to all 3 repository endpoints. |
 | `AasEnvironment:AasRegistryBaseUrl` | `TemplateManagement:AasTemplateRegistry:baseUrl` | Now a named service endpoint. |
 | `AasEnvironment:SubModelRegistryBaseUrl` | `TemplateManagement:SubmodelTemplateRegistry:baseUrl` | Now a named service endpoint. |
 | `PluginConfig:Plugins[].PluginName` | `Plugins:Instances[].Name` | Property renamed. |
 | `PluginConfig:Plugins[].PluginUrl` | `Plugins:Instances[].baseUrl` | Property renamed. |
 | `HeaderForwarding:HeaderMappings:Plugins:{name}` | `Plugins:Instances[].headerMappings` | Co-located with each plugin instance. |
-| `HeaderForwarding:HeaderMappings:TemplateRepository` | `TemplateManagement:TemplateRepository:headerMappings` | Co-located with the endpoint. |
+| `HeaderForwarding:HeaderMappings:TemplateRepository` | `TemplateManagement:AasTemplateRepository:headerMappings` | Applied to all 3 repository endpoints. |
 | `HeaderForwarding:HeaderMappings:TemplateRegistry` | `TemplateManagement:AasTemplateRegistry:headerMappings` | Co-located with the endpoint. |
 | `HeaderForwarding:HeaderSanitization` | `General:HeaderSanitization` | Moved under `General`. |
 | `Semantics:MultiLanguageSemanticPostfixSeparator` | `Plugins:MultiLanguageProperty:SemanticPostfixSeparator` | Moved to plugins section. |
@@ -433,7 +428,7 @@ See [AasIdExtractionRules migration](#key-renames-and-restructuring) for full ma
 | `TemplateMappingRules:AasIdExtractionRules[].Index` | `TemplateMappingRules:AasIdExtractionRules[].Index` | Changed from 0-based to **1-based**. |
 | — | `TemplateMappingRules:AasIdExtractionRules[].EndIndex` | **New.** End segment index for Split range extraction. |
 | — | `TemplateMappingRules:AasIdExtractionRules[].ValidationPattern` | **New.** Required when multiple rules are configured. |
-| — | `TemplateMappingRules:AasIdExtractionRules[].Description` | **New.** Optional diagnostic label. |
+
 | `HttpRetryPolicyOptions:PluginDataProvider` | `Plugins:ResiliencePolicies:Retry` | Unified retry config with backoff multiplier. |
 | `HttpRetryPolicyOptions:TemplateProvider` | `TemplateManagement:ResiliencePolicies:Retry` | Unified retry config with backoff multiplier. |
 | `AasRegistryPreComputed:IsPreComputed` | `RegistrySettings:PreComputed:Enabled` | Property renamed. |
@@ -465,7 +460,7 @@ V1: HttpRetryPolicyOptions.TemplateProvider.DelayInSeconds    →  V2: TemplateM
 
 **Header mappings** - moved from centralized `HeaderForwarding` to each service endpoint:
 ```
-V1: HeaderForwarding.HeaderMappings.TemplateRepository[].Source  →  V2: TemplateManagement.TemplateRepository.headerMappings[].source
+V1: HeaderForwarding.HeaderMappings.TemplateRepository[].Source  →  V2: TemplateManagement.AasTemplateRepository.headerMappings[].source
 V1: HeaderForwarding.HeaderMappings.Plugins.{name}[].Source      →  V2: Plugins.Instances[{index}].headerMappings[].source
 ```
 
@@ -476,7 +471,6 @@ V1: AasIdExtractionRules[].Separator                    →  V2: AasIdExtraction
 V1: AasIdExtractionRules[].Index (0-based)              →  V2: AasIdExtractionRules[].Index (1-based)
                                                             V2: AasIdExtractionRules[].EndIndex (new, for Split ranges)
                                                             V2: AasIdExtractionRules[].ValidationPattern (new, for multi-rule fallback)
-                                                            V2: AasIdExtractionRules[].Description (new, diagnostic label)
 ```
 
 ---
