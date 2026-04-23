@@ -214,21 +214,27 @@ A single rule does not require `ValidationPattern`.
 "AasIdExtractionRules": [
   {
     "Strategy": "Regex",
-    "Pattern": "^https?://[^/]+/ids/submodel/([^/]+/[^/]+)(?:/|$)",
+    "Pattern": "^https?://[^/]+/ids/(?:aas|submodel)/([0-9]+-[0-9]+/[0-9]+-[0-9]+/v[0-9]+)(?:/|$)",
     "Index": 1,
-    "ValidationPattern": "^[0-9\\-/]+$"
+    "ValidationPattern": "^[0-9-]+/[0-9-]+/v[0-9]+$"
   },
   {
     "Strategy": "Regex",
-    "Pattern": "^https?://[^/]+/ids/submodel/([^/]+)(?:/|$)",
+    "Pattern": "^https?://[^/]+/ids/(?:aas|submodel)/([0-9]+-[0-9]+/[0-9]+-[0-9]+)(?:/|$)",
     "Index": 1,
-    "ValidationPattern": "^[0-9\\-]+$"
+    "ValidationPattern": "^[0-9-]+/[0-9-]+$"
   },
   {
-    "Strategy": "Split",
+    "Strategy": "Regex",
+    "Pattern": "^https?://[^/]+/ids/(?:aas|submodel)/([0-9]+-[0-9]+)(?:/|$)",
+    "Index": 1,
+    "ValidationPattern": "^[0-9-]+$"
+  },
+  {
+    "Strategy": "Split", //Range Split
     "Pattern": "/",
-    "Index": 5,
-    "EndIndex": 6,
+    "Index": 4,
+    "EndIndex": 5,
     "ValidationPattern": "^[0-9\\-/]+$"
   }
 ]
@@ -239,9 +245,9 @@ A single rule does not require `ValidationPattern`.
 ```json
 "AasIdExtractionRules": [
   {
-    "Strategy": "Split",
+    "Strategy": "Split", //index Split
     "Pattern": "/",
-    "Index": 6
+    "Index": 5
   }
 ]
 ```
