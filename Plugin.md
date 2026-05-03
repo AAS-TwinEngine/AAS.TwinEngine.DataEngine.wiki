@@ -214,6 +214,12 @@ Returns asset metadata associated with a given shell, using a base64-encoded she
   }
 }
 ```
+
+> [!CAUTION]
+> The JSON Schema version has been upgraded from Draft-07 to Draft 2020-12.
+> Currently, the Data Engine and all plugins support and validate schemas written in both versions.
+> Starting from the next major release, only the latest JSON Schema draft (Draft 2020-12) will be supported by the Data Engine.
+
 **Summary:**
 Queries AAS submodel data for the given submodel identifier using a JSON Schema filter. The `submodelId` is base64-decoded internally before executing the query.
 
