@@ -9,7 +9,7 @@ The DataEngine supports two configuration schemas:
 | --- | --- | --- |
 | **Status** | **Recommended** | Deprecated - will be removed in v2.0.0 |
 | **Structure** | Hierarchical, grouped by domain | Flat, all sections at root level |
-| **Top-level sections** | `General`, `Plugins`, `TemplateManagement`, `RegistrySettings` | `PluginConfig`, `AasEnvironment`, `Semantics`, `HttpRetryPolicyOptions`, `TemplateMappingRules`, `AasRegistryPreComputed`, `HeaderForwarding`, ... |
+| **Top-level sections** | `General`, `Plugins`, `TemplateManagement` | `PluginConfig`, `AasEnvironment`, `Semantics`, `HttpRetryPolicyOptions`, `TemplateMappingRules`, `HeaderForwarding`, ... |
 | **Header mappings** | Co-located with each service endpoint / plugin instance | Centralized under `HeaderForwarding` |
 | **Retry policies** | Per-domain (`Plugins:ResiliencePolicies`, `TemplateManagement:ResiliencePolicies`) with exponential backoff | Per-provider under `HttpRetryPolicyOptions` (fixed delay) |
 | **Service endpoints** | Separate endpoints for each template repository, registry | Single `AasEnvironmentRepositoryBaseUrl` for all |
@@ -42,7 +42,6 @@ V2 organizes settings into four logical top-level groups plus a standalone confl
 | `General` | Cross-cutting concerns: logging, telemetry, allowed hosts, API base path, header sanitization, customer domain |
 | `Plugins` | Plugin instances, multi-language settings, retry policies, semantic indexing |
 | `TemplateManagement` | Template mapping rules, semantics, repository/registry endpoints, retry policies |
-| `RegistrySettings` | Registry precomputation scheduling |
 | `MultiPluginConflictOption` | Multi-plugin conflict resolution strategy |
 
 ---
@@ -282,21 +281,6 @@ Each endpoint object has the same structure:
 
 ---
 
-### RegistrySettings
-
-Controls precomputation behavior for AAS Registry data. Precomputation caches registry data on a schedule to improve response times.
-
-**Section path:** `RegistrySettings`
-
-#### RegistrySettings > PreComputed
-
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `Enabled` | boolean | `false` | When `true`, shell descriptors are fetched and cached according to the `Schedule`. When `false`, all registry queries are on-demand. |
-| `Schedule` | string | `"0 */3 * * * *"` | Cron expression for refreshing cached data. Format: `second minute hour day month weekday` (6-field). Example: `"0 */3 * * * *"` = every 3 minutes. |
-
----
-
 ### MultiPluginConflictOption
 
 Defines the conflict resolution strategy when multiple plugins return data for the same semantic ID.
@@ -382,15 +366,6 @@ See [AasIdExtractionRules migration](#key-renames-and-restructuring) for full ma
 
 </details>
 
-<details>
-<summary><strong>AasRegistryPreComputed</strong> - Registry caching</summary>
-
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `IsPreComputed` | boolean | `false` | Enable precomputed registry data. |
-| `ShellDescriptorCron` | string | `"0 */3 * * * *"` | Cron schedule for cache refresh. |
-
-</details>
 
 <details>
 <summary><strong>HeaderForwarding</strong> - Header sanitization & mapping</summary>
@@ -437,8 +412,6 @@ See [AasIdExtractionRules migration](#key-renames-and-restructuring) for full ma
 
 | `HttpRetryPolicyOptions:PluginDataProvider` | `Plugins:ResiliencePolicies:Retry` | Unified retry config with backoff multiplier. |
 | `HttpRetryPolicyOptions:TemplateProvider` | `TemplateManagement:ResiliencePolicies:Retry` | Unified retry config with backoff multiplier. |
-| `AasRegistryPreComputed:IsPreComputed` | `RegistrySettings:PreComputed:Enabled` | Property renamed. |
-| `AasRegistryPreComputed:ShellDescriptorCron` | `RegistrySettings:PreComputed:Schedule` | Property renamed. |
 | `AllowedHosts` | `General:AllowedHosts` | Moved under `General`. |
 | `OpenTelemetry` | `General:OpenTelemetry` | Moved under `General`. |
 | `Serilog` | `General:Serilog` | Moved under `General`. |
@@ -449,12 +422,6 @@ See [AasIdExtractionRules migration](#key-renames-and-restructuring) for full ma
 ```
 V1: PluginConfig.Plugins[].PluginName  →  V2: Plugins.Instances[].Name
 V1: PluginConfig.Plugins[].PluginUrl   →  V2: Plugins.Instances[].baseUrl
-```
-
-**Registry precomputation** - section and property names changed:
-```
-V1: AasRegistryPreComputed.IsPreComputed      →  V2: RegistrySettings.PreComputed.Enabled
-V1: AasRegistryPreComputed.ShellDescriptorCron →  V2: RegistrySettings.PreComputed.Schedule
 ```
 
 **Retry policies** - now include exponential backoff:

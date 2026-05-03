@@ -143,33 +143,16 @@ DataEngine supports two ways of creating and keeping Shell Descriptors up to dat
     `protocolInformation` (including `href`) in DataEngine,
     and returns the computed descriptor(s) directly to the caller.
 
-- **Precomputed**
-  - A background scheduler in DataEngine runs on a configured **cron** schedule.
-  - It calls the Plugin (`GET /shells-metadata`).
-  - For each metadata item, it resolves `shellTemplateId` using **ShellTemplateMappings**,
-    calls **AAS Repository** (`GET /shells/{shellTemplateId}`), composes the descriptor,
-    and then synchronizes it with the **AAS Registry** via
-    `POST /shell-descriptors`, `PUT /shell-descriptors/{aasIdentifier}` and
-    `DELETE /shell-descriptors/{aasIdentifier}`.
-  - This keeps the external AAS Registry in sync with the Plugin data without user interaction.
-
 ### Downstream Endpoints Used
 
 - **AAS Repository**
   - `GET /shells/{shellTemplateId}` – to fetch shell fields (for example `assetKind`) used in descriptor composition.
-
-- **AAS Registry**
-  - `GET /shell-descriptors` – to read currently registered descriptors (precomputed sync).
-  - `POST /shell-descriptors` – to create new descriptors (precomputed sync).
-  - `PUT /shell-descriptors/{aasIdentifier}` – to update existing descriptors (precomputed sync).
-  - `DELETE /shell-descriptors/{aasIdentifier}` – to remove stale descriptors (precomputed sync).
 
 ### Authentication Note
 
 In secured environments, DataEngine must use configured authentication for outbound calls to:
 - Plugin APIs
 - AAS Repository APIs
-- AAS Registry APIs
 
 These endpoints and credentials are configured via `AasEnvironment` and authentication configuration options.
 
