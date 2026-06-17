@@ -27,7 +27,8 @@ Conceptually, a manifest entry contains at least the following fields:
   ],
   "capabilities": {
     "hasShellDescriptor": true,
-    "hasAssetInformation": false
+    "hasAssetInformation": false,
+    "hasAssetIdSearch": true
   }
 }
 ```
@@ -42,6 +43,7 @@ Conceptually, a manifest entry contains at least the following fields:
   Flags describing what kind of data the plugin can provide:
   - `hasShellDescriptor` – plugin can provide metadata required to build **Shell Descriptors**.
   - `hasAssetInformation` – plugin can provide **assetInformation** content for shells.
+  - `hasAssetIdSearch` – plugin supports filtering shells by `SpecificAssetId` values. When `true`, DataEngine will pass an `aastwinengine-assetids` header to `GET /metadata/shells` to filter results. If `false` or absent, DataEngine returns `501 Not Implemented` for asset ID search requests.
 
 #### How DataEngine Uses the Manifest
 
@@ -68,9 +70,10 @@ Conceptually, a manifest entry contains at least the following fields:
   "supportedSemanticIds": [
   ],
   "capabilities": {
-    "hasShellDescriptor":
-    "hasAssetInformation": 
-  },
+    "hasShellDescriptor": true,
+    "hasAssetInformation": false,
+    "hasAssetIdSearch": true
+  }
 }
 ```
 
@@ -90,6 +93,14 @@ Base route: `/metadata`
 - **Query parameters:**
   - `limit` *(int, optional)* – Maximum number of shell descriptors to return.
   - `cursor` *(string, optional)* – Cursor for pagination.
+- **Headers:**
+  - `aastwinengine-assetids` *(string, optional)* – JSON array of `SpecificAssetId` filter objects. When present, the plugin **must** return only shell descriptors whose asset IDs match at least one of the provided filters. Requires the `hasAssetIdSearch` capability to be `true`.
+    ```json
+    [
+      { "name": "serialNumber", "value": "SN-4711" },
+      { "name": "batchId", "value": "B-0042", "semanticId": "http://example.com/ids/sm/batch" }
+    ]
+    ```
 - **Request body:** None
 - **Responses:**
   - `200 OK` – Returns a `ShellDescriptors` containing a collection of shell descriptors and optionally a pagination cursor.

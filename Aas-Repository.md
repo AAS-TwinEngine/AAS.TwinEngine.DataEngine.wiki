@@ -125,3 +125,52 @@ DataEngine typically uses endpoints:
 These are configured via `AasEnvironment` in DataEngine.
 
 ---
+
+#### Get Shells by Asset IDs
+
+- **Method:** `GET`
+- **Route:** `/shells`
+- **Query parameters:**
+  - `assetIds` *(string[], optional)* – One or more base64url-encoded `SpecificAssetId` JSON objects. Each value decodes to a JSON object with at least `name` and `value` fields.
+  - `limit` *(int, optional)* – Maximum number of shells to return per page.
+  - `cursor` *(string, optional)* – Cursor for pagination.
+- **Request body:** None
+- **Responses:**
+  - `200 OK` – Returns a paginated list of full **AssetAdministrationShell** objects whose asset IDs match the given filters.
+  - `400 Bad Request` – If any `assetIds` value cannot be decoded or the decoded object is missing required fields.
+  - `501 Not Implemented` – If the plugin does not support asset ID search (`hasAssetIdSearch: false`).
+    ```json
+    {
+      "paging_metadata": {
+        "cursor": null
+      },
+      "result": [
+        {
+          "id": "https://example.com/ids/aas/1170_1160_3052_6568",
+          "idShort": "SensorWeatherStationExample",
+          "assetInformation": {
+            "assetKind": "Instance",
+            "globalAssetId": "https://example.com/ids/F/5350_5407_2522_6562",
+            "specificAssetIds": [
+              { "name": "serialNumber", "value": "SN-4711" }
+            ]
+          },
+          "submodels": [],
+          "modelType": "AssetAdministrationShell"
+        }
+      ]
+    }
+    ```
+
+**How it works:**
+
+1. Each `assetIds` query parameter value is base64url-decoded and parsed as a `SpecificAssetId` JSON object.
+2. The decoded filters are passed to the plugin via the `aastwinengine-assetids` header on `GET /metadata/shells`.
+3. The plugin returns matching shell descriptors.
+4. DataEngine fetches the shell template for each result and fills it with the returned metadata (id, idShort, globalAssetId, specificAssetIds).
+5. Shells whose templates cannot be loaded are skipped with a warning.
+6. The assembled shells are returned with cursor-based pagination.
+
+> **Note:** This endpoint requires the plugin to have `hasAssetIdSearch: true` in its manifest. If the capability is absent, `501 Not Implemented` is returned.
+
+---

@@ -89,6 +89,22 @@ DataEngine never accesses plugin databases directly and remains fully decoupled 
 
     Support for additional SubmodelElement types may be added in future releases as adoption and use cases evolve.
 
+*   ### Asset ID search
+
+    DataEngine supports searching for shells and shell descriptors by asset identifiers, delegating the filtering to the Plugin.
+
+    -   **`POST /lookup/shellsByAssetLink`** – Accepts a list of `AssetLink` objects (`name`/`value` pairs) and returns matching AAS ID strings with cursor-based pagination.
+
+    -   **`GET /shells?assetIds=`** – Accepts one or more base64url-encoded `SpecificAssetId` filters and returns full `AssetAdministrationShell` objects for all matches.
+
+    -   Filtering is performed by the Plugin, not DataEngine. DataEngine passes all filters to the plugin via the `aastwinengine-assetids` header on `GET /metadata/shells`.
+
+    -   Requires the plugin to declare `hasAssetIdSearch: true` in its manifest. If the capability is absent, `501 Not Implemented` is returned.
+
+    -   For the `GET /shells?assetIds=` endpoint, DataEngine assembles each result by fetching the corresponding shell template and filling it with the plugin-returned metadata. Shells whose templates cannot be loaded are skipped.
+
+    See [Discovery](Discovery) for the full endpoint reference and request flows.
+
 *   ### Multi-plugin orchestration
 
     DataEngine supports orchestration across multiple Plugin APIs to resolve runtime data.

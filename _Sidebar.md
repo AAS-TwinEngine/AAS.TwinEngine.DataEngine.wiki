@@ -13,6 +13,7 @@
 *   [Submodel Registry](Submodel-Registry)
 *   [Aas Registry](Aas-Registry)
 *   [Aas Repository](Aas-Repository)
+*   [Discovery](Discovery)
 *   [Plugin](Plugin)
 *   [Multi-Plugin](Multi-Plugin)
 *   [Supported SubmodelElement](Supported-SubmodelElement)
