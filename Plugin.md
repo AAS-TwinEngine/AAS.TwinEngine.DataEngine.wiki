@@ -246,3 +246,13 @@ Queries AAS submodel data for the given submodel identifier using a JSON Schema 
   - [DPP Plugin Repository](https://github.com/AAS-TwinEngine/AAS.TwinEngine.Plugin.DPP)
 
 ---
+
+### Relation to the Relational Database Plugin
+
+- A concrete implementation of this concept is the **Relational Database Plugin**.
+- The Relational Database Plugin implements:
+  - The **Plugin contract** expected by DataEngine.
+  - A concrete database schema for storing submodel element values in a relational database.
+  - A dynamic query engine that generates SQL at runtime based on the requested Semantic IDs - no static queries per submodel.
+- See the separate **Relational Database Plugin** repository for:
+  - [Relational Database Plugin Repository](https://github.com/AAS-TwinEngine/AAS.TwinEngine.Plugin.RelationalDatabase)
