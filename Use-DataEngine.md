@@ -54,7 +54,7 @@ The Docker Compose setup includes:
 
 - DataEngine
 
--  Template registries (BaSyx AAS Registry and Submodel Registry)
+- Template registries (BaSyx AAS Registry and Submodel Registry)
 
 - Template repositories (BaSyx AAS Environment used as a template repository)
 

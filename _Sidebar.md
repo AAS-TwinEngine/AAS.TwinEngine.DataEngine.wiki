@@ -13,6 +13,7 @@
 *   [Submodel Registry](Submodel-Registry)
 *   [Aas Registry](Aas-Registry)
 *   [Aas Repository](Aas-Repository)
+*   [Discovery](Discovery)
 *   [Plugin](Plugin)
 *   [Multi-Plugin](Multi-Plugin)
 *   [Supported SubmodelElement](Supported-SubmodelElement)
@@ -26,6 +27,8 @@
     *   [Submodel Element Collection](Submodel-Element-Collection)
     *   [Submodel Element List](Submodel-Element-List)
     *   [Entity](Entity)
+*   Security
+    *   [Authentication Authorization](Authentication-Authorization)
 
 ## Getting Started with Developing
 

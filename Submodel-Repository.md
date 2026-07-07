@@ -30,7 +30,7 @@ The actual route attributes are defined in the controllers, but conceptually the
 
 These endpoints:
 - Accept IDs compatible with AAS ID formats.
-- Return JSON representations aligned with **AAS 3.0 / IDTA** models.
+- Return JSON representations aligned with **AAS 3.1 / IDTA** models.
 
 Visit this page to see the supported submodel elements and response. - [Handling SubmodelElements](#Handling-SubmodelElements)
 
@@ -49,6 +49,12 @@ DataEngine expects at least:
   - `semanticId` = template semantic reference (IDTA template ID).
 - For each submodel element:
   - A valid `semanticId` which the Plugin understands and can map to data fields.
+
+> [!IMPORTANT]
+> Template submodels stored in the Template Repository may have a different `SubmodelKind` (for example, `Template`).
+>
+> Before returning a submodel to the client, DataEngine always overrides the `SubmodelKind` to `Instance`. As a result, clients always receive an **instance submodel**, regardless of how the template is stored in the repository.
+
 
 ### AAS Template Repository
 
@@ -92,6 +98,6 @@ Conceptually, DataEngine needs endpoints (from template environment) such as:
 - `GET /submodels/{templateSubmodelId}` – to get the actual **template submodel structure**.
 
 The exact URLs depend on deployment but are configured via
-`AasEnvironment` settings in DataEngine’s configuration.
+`SubmodelTemplateRepository` settings in DataEngine’s configuration.
 
 ---

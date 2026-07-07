@@ -11,7 +11,7 @@
 DataEngine is a .NET-based integration service for AAS ecosystems. It provides UI applications and API consumers with ready-to-use Asset Administration Shells (AAS), submodels, and submodel elements without requiring manual data assembly from multiple sources. By combining standardized templates from a template repository or registry with real-time data, DataEngine dynamically generates complete, populated AAS structures for visualization or API consumption. This abstraction of template handling and data retrieval simplifies the overall consumption of AAS.
 
 
-- DataEngine is compatible with AAS version 3.0.
+- DataEngine is compatible with AAS version 3.1.
 
 
 ## What Problem Does DataEngine Solve?

@@ -10,6 +10,8 @@
 
     - DataEngine guarantees that the returned submodel always conforms to the original template structure.
 
+    - Before returning a submodel response, DataEngine normalizes `SubmodelKind` to `Instance`.
+
 *   ### Plugin-based value resolution
 
     DataEngine relies on external Plugin APIs to resolve runtime data required for AAS responses.
@@ -87,6 +89,22 @@ DataEngine never accesses plugin databases directly and remains fully decoupled 
 
     Support for additional SubmodelElement types may be added in future releases as adoption and use cases evolve.
 
+*   ### Asset ID search
+
+    DataEngine supports searching for shells by asset identifiers, delegating the filtering to the Plugin.
+
+    -   **`POST /lookup/shellsByAssetLink`** – Accepts a list of `AssetLink` objects (`name`/`value` pairs) and returns matching AAS ID strings with cursor-based pagination.
+
+    -   **`GET /shells?assetIds=`** – Accepts one or more base64url-encoded `SpecificAssetId` filters and returns full `AssetAdministrationShell` objects for all matches.
+
+    -   Filtering is performed by the Plugin, not DataEngine. DataEngine passes all filters to the plugin via the `aastwinengine-assetids` header on `GET /metadata/shells`.
+
+    -   Requires the plugin to declare `hasAssetIdSearch: true` in its manifest. If the capability is absent, `501 Not Implemented` is returned.
+
+    -   For the `GET /shells?assetIds=` endpoint, DataEngine assembles each result by fetching the corresponding shell template and filling it with the plugin-returned metadata. Shells whose templates cannot be loaded are skipped.
+
+    See [Discovery](Discovery) for the full endpoint reference and request flows.
+
 *   ### Multi-plugin orchestration
 
     DataEngine supports orchestration across multiple Plugin APIs to resolve runtime data.
@@ -145,7 +163,7 @@ DataEngine is designed to integrate seamlessly with established AAS tooling and 
 ### Standards support
 
 -   **Asset Administration Shell (AAS)**
-DataEngine supports AAS version 3.0 and adheres to the structural and semantic requirements defined by the specification. The implementation is designed to be forward-compatible with newer AAS revisions where possible.
+DataEngine supports AAS version 3.1 and adheres to the structural and semantic requirements defined by the specification. The implementation is designed to be forward-compatible with newer AAS revisions where possible.
 
 -   **IDTA specifications**
 All API endpoints, request patterns, and response structures follow IDTA specifications. This ensures that DataEngine can be consumed by standard AAS tools, viewers, and platforms without requiring custom adapters.

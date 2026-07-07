@@ -52,6 +52,7 @@ DataEngine’s HTTP endpoints are designed to follow the **IDTA / AAS specificat
 5. **Template filling**
    - DataEngine validates the Plugin response against the JSON Schema.
    - It **fills the values** into the previously fetched template submodel.
+   - Before returning the response for submodel endpoints, DataEngine normalizes `SubmodelKind` to `Instance`.
 
 6. **Response to client**
    - DataEngine returns a **fully populated AAS submodel** that is ready to be consumed by UIs or other APIs.
