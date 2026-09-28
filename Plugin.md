@@ -28,7 +28,9 @@ Conceptually, a manifest entry contains at least the following fields:
   "capabilities": {
     "hasShellDescriptor": true,
     "hasAssetInformation": false,
-    "hasAssetIdSearch": true
+    "hasAssetIdSearch": true,
+    "hasAssetKindTypeFilter": false,
+    "hasSubmodelBatch": true
   }
 }
 ```
@@ -44,6 +46,8 @@ Conceptually, a manifest entry contains at least the following fields:
   - `hasShellDescriptor` – plugin can provide metadata required to build **Shell Descriptors**.
   - `hasAssetInformation` – plugin can provide **assetInformation** content for shells.
   - `hasAssetIdSearch` – plugin supports filtering shells by `SpecificAssetId` values. When `true`, DataEngine will pass an `aastwinengine-assetids` header to `GET /metadata/shells` to filter results. If `false` or absent, DataEngine returns `501 Not Implemented` for asset ID search requests.
+  - `hasAssetKindTypeFilter` – plugin supports filtering shell descriptors by asset kind and asset type.
+  - `hasSubmodelBatch` – plugin supports retrieving data for multiple submodel identifiers in one request through `POST /data`. When `false` or absent, the plugin does not advertise batch submodel retrieval support.
 
 #### How DataEngine Uses the Manifest
 
@@ -64,15 +68,17 @@ Conceptually, a manifest entry contains at least the following fields:
 - **Query parameters:** None
 - **Request body:** None
 - **Responses:**
-  - `200 OK` – Returns the plugin manifest (JSON object describing plugin capabilities / configuration). 
+  - `200 OK` – Returns the plugin manifest (JSON object describing plugin capabilities / configuration).
+
 ```json
 {
-  "supportedSemanticIds": [
-  ],
+  "supportedSemanticIds": [],
   "capabilities": {
     "hasShellDescriptor": true,
     "hasAssetInformation": false,
-    "hasAssetIdSearch": true
+    "hasAssetIdSearch": true,
+    "hasAssetKindTypeFilter": false,
+    "hasSubmodelBatch": true
   }
 }
 ```
@@ -91,20 +97,24 @@ Base route: `/metadata`
 - **Method:** `GET`
 - **Route:** `/metadata/shells`
 - **Query parameters:**
-  - `limit` *(int, optional)* – Maximum number of shell descriptors to return.
-  - `cursor` *(string, optional)* – Cursor for pagination.
+  - `limit` _(int, optional)_ – Maximum number of shell descriptors to return.
+  - `cursor` _(string, optional)_ – Cursor for pagination.
 - **Headers:**
-  - `aastwinengine-assetids` *(string, optional)* – JSON array of `SpecificAssetId` filter objects. When present, the plugin **must** return only shell descriptors whose asset IDs match at least one of the provided filters. Requires the `hasAssetIdSearch` capability to be `true`.
+  - `aastwinengine-assetids` _(string, optional)_ – JSON array of `SpecificAssetId` filter objects. When present, the plugin **must** return only shell descriptors whose asset IDs match at least one of the provided filters. Requires the `hasAssetIdSearch` capability to be `true`.
     ```json
     [
       { "name": "serialNumber", "value": "SN-4711" },
-      { "name": "batchId", "value": "B-0042", "semanticId": "http://example.com/ids/sm/batch" }
+      {
+        "name": "batchId",
+        "value": "B-0042",
+        "semanticId": "http://example.com/ids/sm/batch"
+      }
     ]
     ```
 - **Request body:** None
 - **Responses:**
   - `200 OK` – Returns a `ShellDescriptors` containing a collection of shell descriptors and optionally a pagination cursor.
-  
+
 ```json
 {
   "paging_metadata": {
@@ -120,7 +130,11 @@ Base route: `/metadata`
           "name": "",
           "value": ""
         }
-      ]
+      ],
+      "defaultThumbnail": {
+        "path": "",
+        "contentType": ""
+      }
     }
   ]
 }
@@ -136,23 +150,29 @@ Returns a paged list of Asset Administration Shell (AAS) descriptors known by th
 - **Method:** `GET`
 - **Route:** `/metadata/shells/{AasIdentifier}`
 - **Route parameters:**
-  - `AasIdentifier` *(string, required)* – Base64-encoded AAS identifier.
+  - `AasIdentifier` _(string, required)_ – Base64-encoded AAS identifier.
 - **Request body:** None
 - **Responses:**
   - `200 OK` – Returns a `ShellDescriptor` with metadata for the requested AAS.
+
 ```json
+{
+  "globalAssetId": "",
+  "idShort": "",
+  "id": "",
+  "specificAssetIds": [
     {
-      "globalAssetId": "",
-      "idShort": "",
-      "id": "",
-      "specificAssetIds": [
-        {
-          "name": "",
-          "value": ""
-        }
-      ]
+      "name": "",
+      "value": ""
     }
+  ],
+  "defaultThumbnail": {
+    "path": "",
+    "contentType": ""
+  }
+}
 ```
+
 **Summary:**
 Returns the descriptor metadata for a single Asset Administration Shell, identified by a base64-encoded AAS identifier.
 
@@ -163,10 +183,11 @@ Returns the descriptor metadata for a single Asset Administration Shell, identif
 - **Method:** `GET`
 - **Route:** `/metadata/assets/{shellIdentifier}`
 - **Route parameters:**
-  - `shellIdentifier` *(string, required)* – Base64-encoded shell identifier.
+  - `shellIdentifier` _(string, required)_ – Base64-encoded shell identifier.
 - **Request body:** None
 - **Responses:**
   - `200 OK` – Returns an `Asset` with asset-level information for the given shell.
+
 ```json
 {
   "globalAssetId": "",
@@ -197,12 +218,13 @@ Returns asset metadata associated with a given shell, using a base64-encoded she
 - **Headers:**
   - `Content-Type: application/json`
 - **Route parameters:**
-  - `submodelId` *(string, required)* – Base64-encoded submodel identifier.
+  - `submodelId` _(string, required)_ – Base64-encoded submodel identifier.
 - **Request body:**
   - JSON Schema defining the data query (optional, but must not be `null`).
   - If `null`, the request is rejected with `400 Bad Request`.
 - **Responses:**
   - `200 OK` – Returns a `JsonObject` representing submodel data that matches the query.
+
 ```json
 {
   "SemanticId_of_ContactInformations": {
@@ -228,6 +250,48 @@ Returns asset metadata associated with a given shell, using a base64-encoded she
 
 **Summary:**
 Queries AAS submodel data for the given submodel identifier using a JSON Schema filter. The `submodelId` is base64-decoded internally before executing the query.
+
+### 3.2 Query Submodel Data in Batch
+
+- **Method:** `POST`
+- **Route:** `/data/batch`
+- **Request body:** An array of batch request groups. Each group contains one or more base64-encoded submodel identifiers and a JSON Schema describing the requested data.
+
+```json
+[
+  {
+    "SubmodelIds": [
+      "<base64-encoded-submodel-id-1>",
+      "<base64-encoded-submodel-id-2>"
+    ],
+    "Schema": {
+      "type": "object",
+      "properties": {}
+    }
+  }
+]
+```
+
+- **Responses:**
+  - `200 OK` – Returns an array containing one result for each requested submodel identifier.
+  - `400 Bad Request` – The request is empty or invalid.
+  - `404 Not Found` – Data is not available for a requested submodel.
+
+```json
+[
+  {
+    "SubmodelId": "decoded-submodel-id-1",
+    "Result": {}
+  },
+  {
+    "SubmodelId": "decoded-submodel-id-2",
+    "Result": {}
+  }
+]
+```
+
+**Summary:**
+Retrieves data for multiple submodels in a single request. This endpoint is supported when the plugin manifest advertises `capabilities.hasSubmodelBatch` as `true`.
 
 ---
 

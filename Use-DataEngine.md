@@ -26,9 +26,13 @@ DataEngine is typically deployed as a containerized service and accessed via an 
 
 #### Running DataEngine locally
 
-The DataEngine repository provides an **example folder** that allows you to run DataEngine locally using container-based setups.
+The DataEngine repository provides two containerized examples under the `examples` folder:
 
-Steps
+- [Minimal example](https://github.com/AAS-TwinEngine/AAS.TwinEngine.DataEngine/tree/main/examples/AAS.TwinEngine.Minimal) for the standard DataEngine and DPP Plugin demonstrator
+
+- [Observability example](https://github.com/AAS-TwinEngine/AAS.TwinEngine.DataEngine/tree/main/examples/AAS.TwinEngine.Observability) for the demonstrator with Grafana, Prometheus, OpenTelemetry, Docker metrics, and performance tooling
+
+##### Minimal example
 
 1. Clone the repository:
 
@@ -36,10 +40,10 @@ Steps
 git clone https://github.com/AAS-TwinEngine/AAS.TwinEngine.DataEngine.git
 ```
 
-2. Navigate to the repository example folder:
+2. Navigate to the Minimal example:
 
 ```
-cd AAS.TwinEngine.DataEngine/example
+cd AAS.TwinEngine.DataEngine/examples/AAS.TwinEngine.Minimal
 ```
 
 3. Start the services using Docker Compose:
@@ -48,16 +52,21 @@ cd AAS.TwinEngine.DataEngine/example
 docker compose up -d
 ```
 
-### Included services
+The Minimal example includes DataEngine, the DPP Plugin, BaSyx AAS and submodel repository services, PostgreSQL, pgAdmin, and the BaSyx web UI behind an Nginx gateway. Open the UI at `http://localhost:8080/aas-ui/`.
 
-The Docker Compose setup includes:
+For prerequisites, local image builds, service details, and troubleshooting, see the [Minimal example README](https://github.com/AAS-TwinEngine/AAS.TwinEngine.DataEngine/blob/main/examples/AAS.TwinEngine.Minimal/README.md).
 
-- DataEngine
+##### Observability example
 
-- Template registries (BaSyx AAS Registry and Submodel Registry)
+To run the observability stack, navigate to its folder instead:
 
-- Template repositories (BaSyx AAS Environment used as a template repository)
+```
+cd AAS.TwinEngine.DataEngine/examples/AAS.TwinEngine.Observability
+docker compose up -d
+```
 
-- One Plugin service: [DPP Plugin](https://github.com/AAS-TwinEngine/AAS.TwinEngine.Plugin.DPP)
+This example adds Grafana, Prometheus, OpenTelemetry, Docker resource metrics, pgAdmin, and the BaSyx web UI. It also contains separate database bulk-loader and K6 performance-test tooling. The stack exposes the DataEngine gateway at `http://localhost:8080/` and Grafana at `http://localhost:3000`.
 
-For advanced configuration options and additional details, refer to the documentation inside the repository’s [example folder](https://github.com/AAS-TwinEngine/AAS.TwinEngine.DataEngine/blob/main/example/README.md)
+For prerequisites, endpoints, configuration, and performance-test instructions, see the [Observability example README](https://github.com/AAS-TwinEngine/AAS.TwinEngine.DataEngine/blob/main/examples/AAS.TwinEngine.Observability/README.md).
+
+Do not run the Minimal and Observability examples at the same time without changing their fixed container names and host ports.

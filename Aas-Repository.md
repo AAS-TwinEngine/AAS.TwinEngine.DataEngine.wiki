@@ -5,28 +5,9 @@ The **AAS Repository** API provides access to complete **Asset Administration Sh
 - Submodel references / descriptors.
 - Populated submodel data fetched via the Submodel Repository and Plugin.
 
-### Overview
+## Main Endpoints
 
-The diagram below shows how the Data Engine serves all three AAS Repository endpoints. Every response is built on the fly — no shells are stored. The Data Engine always combines a **template** from the AAS Template Repository with live **asset metadata** from the Plugin.
-
-```mermaid
-flowchart LR
-    Client(["AAS Viewer / Client"])
-    DE["Data Engine\n(AAS Repository API)"]
-    Repo["AAS Template Repository"]
-    Plugin["Plugin Service"]
-
-    Client -- "GET /shells/{id}" --> DE
-    Client -- "GET /shells/{id}/asset-information" --> DE
-    Client -- "GET /shells?assetIds=..." --> DE
-
-    DE -- "GET /shells/{templateId}\n(shell template + submodel refs)" --> Repo
-    DE -- "GET /metadata/assets/{id}\nGET /metadata/shells" --> Plugin
-```
-
-### Main Endpoints
-
-#### Get Shell
+### Get Shell by ID
 
 - **Method:** `GET`
 - **Route:** `/shells/{aasIdentifier}`
@@ -35,8 +16,11 @@ flowchart LR
 - **Request body:** None
 - **Responses:**
   - `200 OK` – Returns the full **AssetAdministrationShell** object, including references to submodels.
+  - `400 Bad Request` – The provided `aasIdentifier` is invalid.
+  - `404 Not Found` – No shell found for the given identifier.
+  - `500 Internal Server Error` – Unexpected server error.
 
-#### Flow
+#### Flow Diagram - Get Shell by ID
 
 ```mermaid
 sequenceDiagram
@@ -46,21 +30,31 @@ sequenceDiagram
     participant Plugin as Plugin Service
 
     Client->>DE: GET /shells/{aasIdentifier}
-    DE->>DE: Apply AasIdExtractionRules on aasIdentifier<br/>→ extract asset reference (product ID)
-    DE->>DE: Apply ShellTemplateMappings on asset reference<br/>→ resolve shellTemplateId
+    DE->>DE: Apply AasIdExtractionRules on aasIdentifier<br/>Extract asset reference (product ID)
+    DE->>DE: Apply ShellTemplateMappings on asset reference<br/>Resolve shellTemplateId
+
     alt No template mapping found
         DE-->>Client: 404 Not Found
     else Template resolved
         DE->>Repo: GET /shells/{shellTemplateId}
-        Repo-->>DE: Shell template (idShort, submodel references, modelType)
-        DE->>Plugin: GET /metadata/assets/{aasIdentifier}
-        Plugin-->>DE: Asset information metadata<br/>(globalAssetId, specificAssetIds, defaultThumbnail)
-        DE->>DE: Merge template + asset information<br/>• id constructed from aasIdentifier<br/>• assetInformation populated from Plugin<br/>• submodels list taken from template
+        Repo-->>DE: Shell template<br/>(idShort, submodel references, modelType)
+
+        DE->>Plugin: GET /metadata/shells/{aasIdentifier}
+        Plugin-->>DE: Asset information metadata<br/>(globalAssetId,idshort, specificAssetIds, defaultThumbnail)
+
+        DE->>DE: Merge template with asset information<br/>• Construct id from aasIdentifier<br/>• Populate assetInformation from plugin metadata<br/>• Copy submodels from template
+
         DE-->>Client: 200 OK – AssetAdministrationShell
     end
 ```
 
-#### Example Response
+### Sample Response
+
+> **Note**
+> Example payloads for non-success responses (`400`, `404`, `500`, etc.) are available in the **Swagger UI** under the corresponding endpoint's **Responses** section.
+
+<details>
+<summary><strong>Expand sample response (200 OK)</strong></summary>
 
 ```json
 {
@@ -121,7 +115,11 @@ sequenceDiagram
 }
 ```
 
-#### Get Asset Information
+</details>
+
+---
+
+### Get Asset Information
 
 - **Method:** `GET`
 - **Route:** `/shells/{aasIdentifier}/asset-information`
@@ -130,8 +128,11 @@ sequenceDiagram
 - **Request body:** None
 - **Responses:**
   - `200 OK` – Returns only the **assetInformation** section of the AAS.
+  - `400 Bad Request` – The provided `aasIdentifier` is invalid.
+  - `404 Not Found` – No asset information found for the given identifier.
+  - `500 Internal Server Error` – Unexpected server error.
 
-#### Flow
+#### Flow Diagram - Get Asset Information
 
 ```mermaid
 sequenceDiagram
@@ -141,16 +142,22 @@ sequenceDiagram
     participant Plugin as Plugin Service
 
     Client->>DE: GET /shells/{aasIdentifier}/asset-information
-    DE->>DE: Apply AasIdExtractionRules on aasIdentifier<br/>→ extract asset reference
+    DE->>DE: Apply AasIdExtractionRules on aasIdentifier<br/>Extract asset reference
     DE->>Repo: GET asset information template
     Repo-->>DE: Asset information template
     DE->>Plugin: GET /metadata/assets/{aasIdentifier}
     Plugin-->>DE: Asset metadata<br/>(globalAssetId, defaultThumbnail, specificAssetIds)
-    DE->>DE: Selective replacement into template:<br/>• globalAssetId → always replaced with plugin value<br/>• defaultThumbnail → replaced only when plugin returns non-empty path AND contentType<br/>• all other fields → kept from template unchanged
+    DE->>DE: Selective replacement into template<br/>• globalAssetId → always replaced with plugin value<br/>• defaultThumbnail → replaced only when plugin returns non-empty path and contentType<br/>• All other fields → kept from template unchanged
     DE-->>Client: 200 OK – AssetInformation
 ```
 
-#### Example Response
+### Sample Response
+
+> **Note**
+> Example payloads for non-success responses (`400`, `404`, `500`, etc.) are available in the **Swagger UI** under the corresponding endpoint's **Responses** section.
+
+<details>
+<summary><strong>Expand sample response (200 OK)</strong></summary>
 
 ```json
 {
@@ -178,21 +185,30 @@ sequenceDiagram
 }
 ```
 
-#### Get Shells by Asset IDs
+</details>
+
+---
+
+### Get Shells 
 
 - **Method:** `GET`
 - **Route:** `/shells`
 - **Query parameters:**
   - `assetIds` *(string[], optional)* – One or more base64url-encoded `SpecificAssetId` JSON objects. Each value decodes to a JSON object with at least `name` and `value` fields.
+  - `idShort` *(string, optional)* – Plain text string to filter by the shell's `idShort`.
   - `limit` *(int, optional)* – Maximum number of shells to return per page.
   - `cursor` *(string, optional)* – Cursor for pagination.
 - **Request body:** None
 - **Responses:**
-  - `200 OK` – Returns a paginated list of full **AssetAdministrationShell** objects whose asset IDs match the given filters.
+  - `200 OK` – Returns a paginated list of full **AssetAdministrationShell** objects whose asset IDs and/or idShort match the given filters.
   - `400 Bad Request` – If any `assetIds` value cannot be decoded or the decoded object is missing required fields.
+  - `400 Bad Request` – The provided `limit` or `cursor` is invalid.
   - `501 Not Implemented` – If the plugin does not support asset ID search (`hasAssetIdSearch: false`).
+  - `500 Internal Server Error` – Unexpected server error.
 
-#### Flow
+> **Note:** This endpoint requires the plugin to have `hasAssetIdSearch: true` in its manifest. If the capability is absent, `501 Not Implemented` is returned.
+
+#### Flow Diagram - Get Shells by Asset IDs
 
 ```mermaid
 sequenceDiagram
@@ -201,31 +217,45 @@ sequenceDiagram
     participant Repo as AAS Template Repository
     participant Plugin as Plugin Service
 
-    Client->>DE: GET /shells?assetIds=base64url(SpecificAssetId)&limit=&cursor=
+    Client->>DE: GET /shells?assetIds=base64url(SpecificAssetId)&idShort=idShort&limit=&cursor=
     DE->>DE: Check plugin manifest (hasAssetIdSearch)
+
     alt hasAssetIdSearch: false or absent
         DE-->>Client: 501 Not Implemented
     else hasAssetIdSearch: true
-        DE->>DE: Base64url-decode & parse each assetIds value<br/>→ SpecificAssetId { name, value }
-        alt Decode failure or missing name / value
+        DE->>DE: Base64url-decode & parse each assetIds value (if present)<br/>→ SpecificAssetId { name, value }
+
+        alt Decode failure or missing name/value
             DE-->>Client: 400 Bad Request
-        else All assetIds valid
-            DE->>Plugin: GET /metadata/shells<br/>(header: aastwinengine-assetids = SpecificAssetId[])
+        else All assetIds valid (or none provided)
+            DE->>Plugin: GET /metadata/shells<br/>Headers: aastwinengine-assetids=SpecificAssetId[], aastwinengine-idshort=idShort
+
             Plugin-->>DE: Matching shell descriptors<br/>(id, idShort, globalAssetId, specificAssetIds)
+
             loop For each shell descriptor
                 DE->>DE: Resolve shellTemplateId via ShellTemplateMappings
+
                 DE->>Repo: GET /shells/{shellTemplateId}
-                Repo-->>DE: Shell template (structure, submodel refs, specificAssetIds schema)
-                DE->>DE: Compose shell:<br/>• id, idShort, globalAssetId → from Plugin<br/>• specificAssetId values → replaced by Plugin value where name matches<br/>  (and externalSubjectId matches when present in template)<br/>• submodel refs & structure → from template
-                Note over DE: Shell skipped with warning if template not found
+                Repo-->>DE: Shell template<br/>(structure, submodel refs, specificAssetIds schema)
+
+                DE->>DE: Compose shell<br/>• id, idShort, globalAssetId → Plugin<br/>• specificAssetId values → replace matching template values<br/>• Submodel references & structure → template
+
+                Note over DE: Skip shell and log a warning if no matching template is found.
             end
+
             DE->>DE: Apply cursor-based pagination
             DE-->>Client: 200 OK – paging_metadata + AssetAdministrationShell[]
         end
     end
 ```
 
-#### Example Response
+### Sample Response
+
+> **Note**
+> Example payloads for non-success responses (`400`, `404`, `500`, etc.) are available in the **Swagger UI** under the corresponding endpoint's **Responses** section.
+
+<details>
+<summary><strong>Expand sample response (200 OK)</strong></summary>
 
 ```json
 {
@@ -234,57 +264,408 @@ sequenceDiagram
   },
   "result": [
     {
-      "id": "https://example.com/ids/aas/1170_1160_3052_6568",
-      "idShort": "SensorWeatherStationExample",
+      "idShort": "Product1",
+      "id": "https://mm-software.com/ids/aas/000-001",
       "assetInformation": {
         "assetKind": "Instance",
-        "globalAssetId": "https://example.com/ids/F/5350_5407_2522_6562",
+        "globalAssetId": "https://mm-software.com/ids/assets/000-001",
         "specificAssetIds": [
-          { "name": "serialNumber", "value": "SN-4711" }
+          {
+            "name": "SerialNumber",
+            "value": "SN-FMABC1234-9804820",
+            "externalSubjectId": {
+              "type": "ExternalReference",
+              "keys": [
+                {
+                  "type": "GlobalReference",
+                  "value": "https://example.com/subjects/serial-number"
+                }
+              ]
+            }
+          },
+          {
+            "name": "BatchId",
+            "value": "BATCH-2022-001",
+            "externalSubjectId": {
+              "type": "ExternalReference",
+              "keys": [
+                {
+                  "type": "GlobalReference",
+                  "value": "https://example.com/subjects/batch-id"
+                }
+              ]
+            }
+          },
+          {
+            "name": "LotNumber",
+            "value": "LOT-DE-77881",
+            "externalSubjectId": {
+              "type": "ExternalReference",
+              "keys": [
+                {
+                  "type": "GlobalReference",
+                  "value": "https://example.com/subjects/lot-number"
+                }
+              ]
+            }
+          }
         ]
       },
-      "submodels": [],
+      "submodels": [
+        {
+          "type": "ModelReference",
+          "keys": [
+            {
+              "type": "Submodel",
+              "value": "https://mm-software.com/submodel/000-001/Nameplate"
+            }
+          ]
+        },
+        {
+          "type": "ModelReference",
+          "keys": [
+            {
+              "type": "Submodel",
+              "value": "https://mm-software.com/submodel/000-001/MaintenanceInstructions"
+            }
+          ]
+        },
+        {
+          "type": "ModelReference",
+          "keys": [
+            {
+              "type": "Submodel",
+              "value": "https://mm-software.com/submodel/000-001/TechnicalData"
+            }
+          ]
+        },
+        {
+          "type": "ModelReference",
+          "keys": [
+            {
+              "type": "Submodel",
+              "value": "https://mm-software.com/submodel/000-001/CarbonFootprint"
+            }
+          ]
+        },
+        {
+          "type": "ModelReference",
+          "keys": [
+            {
+              "type": "Submodel",
+              "value": "https://mm-software.com/submodel/000-001/HandoverDocumentation"
+            }
+          ]
+        }
+      ],
       "modelType": "AssetAdministrationShell"
     }
   ]
 }
 ```
 
-**How it works:**
-
-1. Each `assetIds` query parameter value is base64url-decoded and parsed as a `SpecificAssetId` JSON object.
-2. The decoded filters are passed to the plugin via the `aastwinengine-assetids` header on `GET /metadata/shells`.
-3. The plugin returns matching shell descriptors.
-4. DataEngine fetches the shell template for each result and fills it with the returned metadata (id, idShort, globalAssetId, specificAssetIds).
-5. Shells whose templates cannot be loaded are skipped with a warning.
-6. The assembled shells are returned with cursor-based pagination.
-
-> **Note:** This endpoint requires the plugin to have `hasAssetIdSearch: true` in its manifest. If the capability is absent, `501 Not Implemented` is returned.
+</details>
 
 ---
 
-### Shell Retrieval Flow
 
-When a client (for example an AAS Viewer) calls `GET /shells/{shellIdentifier}`, DataEngine does **not** return a stored shell. Instead it
-**constructs the shell on the fly** based on configuration, templates and Plugin metadata:
+### Get Asset Thumbnail
 
-1. **Extract Asset Reference**  
-   DataEngine applies configured `AasIdExtractionRules` to the incoming `shellIdentifier` (Strategy, separator, index, ValidationPattern) to derive an internal asset reference.
+- **Method:** `GET`
+- **Route:** `/shells/{aasIdentifier}/asset-information/thumbnail`
+- **Route parameters:**
+  - `aasIdentifier` _(string, required)_ – The Asset Administration Shell identifier (UTF8-BASE64-URL-encoded).
+- **Request body:** None
+- **Responses:**
+  - `200 OK` – Returns the asset thumbnail as a file response.
+  - `400 Bad Request` – The provided `aasIdentifier` is invalid.
+  - `404 Not Found` – No thumbnail is available for the given shell.
+  - `500 Internal Server Error` – Unexpected server error.
 
-2. **Resolve Shell Template**  
-   Using configured shell template mapping rules, DataEngine resolves which
-   **shell template** to use. That template lives in the **AAS Template Repository** and typically contains submodel references.
+#### Flow Diagram - Get Asset Thumbnail
 
-3. **Fetch Template & Asset Metadata**  
-   DataEngine:
-   - Calls the Template Repository to fetch the shell template by `templateId`.
-   - Calls the Plugin service (for example `GET /metadata/assets/{shellIdentifier}`) to retrieve **assetInformation metadata** for that shell.
+```mermaid
+sequenceDiagram
+    actor Client as AAS Viewer / Client
+    participant DE as Data Engine
+    participant Plugin as Plugin Service
+    participant ExternalFile as External Thumbnail URL
 
-4. **Assemble Shell**  
-   DataEngine merges **template + asset information** into a complete `AssetAdministrationShell` JSON and returns it on `/shells/{shellIdentifier}`.
+    Client->>DE: GET /shells/{aasIdentifier}/asset-information/thumbnail
+    DE->>Plugin: GET /metadata/assets/{encodedAasIdentifier}
+    Plugin-->>DE: Asset information with defaultThumbnail.Path URL
+    DE->>DE: Validate absolute HTTP/HTTPS thumbnail URL
+    DE->>ExternalFile: GET thumbnail URL
+    ExternalFile-->>DE: Thumbnail content
+    DE-->>Client: 200 OK - thumbnail file
+```
 
-This allows you to define lightweight, reusable **shell templates** (with just submodel names/semanticIds) in the template repository, while all
-runtime-specific data (asset information and submodel contents) comes from the Plugin.
+---
+
+### Get Submodel by AAS ID
+
+> **Implementation Note**
+> After AAS/submodel ownership validation, this endpoint delegates to the same Submodel Repository processing path as `GET /submodels/{submodelIdentifier}` (template resolution + plugin data fetch + template population).
+
+- **Method:** `GET`
+- **Route:** `/shells/{aasIdentifier}/submodels/{submodelIdentifier}`
+- **Route parameters:**
+  - `aasIdentifier` *(string, required)* – The Asset Administration Shell’s unique id (UTF8-BASE64-URL-encoded).
+  - `submodelIdentifier` *(string, required)* – The Submodel’s unique id (UTF8-BASE64-URL-encoded).
+- **Query parameters:**
+  - `level` *(enum, optional)* – Determines the structural depth of the respective resource content. Default: `deep`.
+  - `extent` *(enum, optional)* – Determines to which extent the resource is being serialized. Default: `withoutBlobValue`.
+- **Request body:** None
+- **Responses:**
+  - `200 OK` – Returns the requested **Submodel**.
+  - `400 Bad Request` – Invalid identifier or query parameters.
+  - `404 Not Found` – The submodel does not exist or is not referenced by the specified shell.
+  - `500 Internal Server Error` – Unexpected server error.
+
+#### Flow Diagram - Get Submodel by AAS ID
+
+```mermaid
+sequenceDiagram
+    actor Client as AAS Viewer / Client
+    participant DE as Data Engine
+    participant AasRepo as AAS Template Repository (superpath)
+    participant SubRepo as Submodel Template Repository
+  participant Plugin as Plugin Service
+
+    Client->>DE: GET /shells/{aasIdentifier}/submodels/{submodelIdentifier}?level=&extent=
+    DE->>DE: Decode aasIdentifier + submodelIdentifier
+    DE->>AasRepo: Validate submodel belongs to shell
+
+    alt Submodel not referenced by shell
+        DE-->>Client: 404 Not Found
+    else Submodel is valid for shell
+        DE->>SubRepo: GET /submodels/{submodelIdentifier}?level=&extent=
+      Note over DE,SubRepo: Delegates to same flow as GET /submodels/{submodelIdentifier}
+      DE->>DE: Resolve templateId via regex mapping rules
+
+      alt Template not found in delegated flow
+        DE-->>Client: 404 Not Found
+      else Template resolved
+        DE->>Plugin: POST /data/{submodelIdentifier}
+        Plugin-->>DE: Live semantic values
+        DE->>DE: Fill template with values, set SubmodelKind to Instance
+      end
+        DE-->>Client: 200 OK – Submodel
+    end
+```
+
+### Sample Response
+
+> **Note**
+> Example payloads for non-success responses (`400`, `404`, `500`, etc.) are available in the **Swagger UI** under the corresponding endpoint's **Responses** section.
+
+<details>
+<summary><strong>Expand sample response (200 OK)</strong></summary>
+
+```json
+{
+  "idShort": "Nameplate",
+  "id": "https://mm-software.com/submodel/1170_1160_3052_6568/Nameplate",
+  "submodelElements": []
+}
+```
+
+</details>
+
+---
+
+### Get All Submodel Elements by AAS ID
+
+> **Implementation Note**
+> After ownership validation, this endpoint delegates to the same logic as `GET /submodels/{submodelIdentifier}/submodel-elements`.
+
+- **Method:** `GET`
+- **Route:** `/shells/{aasIdentifier}/submodels/{submodelIdentifier}/submodel-elements`
+- **Route parameters:**
+  - `aasIdentifier` *(string, required)* – The Asset Administration Shell’s unique id (UTF8-BASE64-URL-encoded).
+  - `submodelIdentifier` *(string, required)* – The Submodel’s unique id (UTF8-BASE64-URL-encoded).
+- **Query parameters:**
+  - `limit` *(int, optional)* – The maximum number of elements in the response array.
+  - `cursor` *(string, optional)* – Paging cursor for fetching the next page.
+  - `level` *(enum, optional)* – Determines the structural depth of the respective resource content. Default: `deep`.
+  - `extent` *(enum, optional)* – Determines to which extent the resource is being serialized. Default: `withoutBlobValue`.
+- **Request body:** None
+- **Responses:**
+  - `200 OK` – Returns a paginated list of **SubmodelElement** objects.
+  - `400 Bad Request` – Invalid identifiers or query parameters.
+  - `404 Not Found` – Submodel not found for the specified shell.
+  - `500 Internal Server Error` – Unexpected server error.
+
+#### Flow Diagram - Get All Submodel Elements by AAS ID
+
+```mermaid
+sequenceDiagram
+    actor Client as AAS Viewer / Client
+    participant DE as Data Engine
+    participant AasRepo as AAS Template Repository (superpath)
+    participant SubRepo as Submodel Template Repository
+    participant Plugin as Plugin Service
+    Client->>DE: GET /shells/{aasIdentifier}/submodels/{submodelIdentifier}/submodel-elements?limit=&cursor=&level=&extent=
+    DE->>DE: Decode aasIdentifier + submodelIdentifier
+    DE->>AasRepo: Validate submodel belongs to shell
+    alt Submodel not referenced by shell
+      DE-->>Client: 404 Not Found
+    else Submodel is valid for shell
+      DE->>SubRepo: GET /submodels/{submodelIdentifier}/submodel-elements?limit=&cursor=&level=&extent=
+      SubRepo-->>DE: Paged submodel element response
+      DE->>Plugin: POST /data/{submodelIdentifier}
+      Plugin-->>DE: Live semantic values
+      DE-->>Client: 200 OK – paging_metadata + SubmodelElement[]
+    end
+```
+
+### Sample Response
+
+> **Note**
+> Example payloads for non-success responses (`400`, `404`, `500`, etc.) are available in the **Swagger UI** under the corresponding endpoint's **Responses** section.
+
+<details>
+<summary><strong>Expand sample response (200 OK)</strong></summary>
+
+```json
+{
+  "paging_metadata": {
+    "cursor": null
+  },
+  "result": [
+    {
+      "idShort": "ManufacturerName",
+      "modelType": "Property",
+      "valueType": "xs:string",
+      "value": "MM Software"
+    }
+  ]
+}
+```
+
+</details>
+
+---
+
+### Get Submodel Element by AAS ID
+
+> **Implementation Note**
+> After ownership validation, this endpoint delegates to the same logic as `GET /submodels/{submodelIdentifier}/submodel-elements/{idShortPath}`.
+
+- **Method:** `GET`
+- **Route:** `/shells/{aasIdentifier}/submodels/{submodelIdentifier}/submodel-elements/{idShortPath}`
+- **Route parameters:**
+  - `aasIdentifier` *(string, required)* – The Asset Administration Shell’s unique id (UTF8-BASE64-URL-encoded).
+  - `submodelIdentifier` *(string, required)* – The Submodel’s unique id (UTF8-BASE64-URL-encoded).
+  - `idShortPath` *(string, required)* – IdShort path to the target submodel element (dot-notation).
+- **Query parameters:**
+  - `level` *(enum, optional)* – Determines the structural depth of the respective resource content. Default: `deep`.
+  - `extent` *(enum, optional)* – Determines to which extent the resource is being serialized. Default: `withoutBlobValue`.
+- **Request body:** None
+- **Responses:**
+  - `200 OK` – Returns the requested **SubmodelElement**.
+  - `400 Bad Request` – Invalid identifiers or `idShortPath`.
+  - `404 Not Found` – Submodel/submodel element not found for the specified shell.
+  - `500 Internal Server Error` – Unexpected server error.
+
+#### Flow Diagram - Get Submodel Element by AAS ID
+
+```mermaid
+sequenceDiagram
+    actor Client as AAS Viewer / Client
+    participant DE as Data Engine
+    participant AasRepo as AAS Template Repository (superpath)
+    participant SubRepo as Submodel Template Repository
+    participant Plugin as Plugin Service
+
+    Client->>DE: GET /shells/{aasIdentifier}/submodels/{submodelIdentifier}/submodel-elements/{idShortPath}?level=&extent=
+    DE->>DE: Decode identifiers and validate idShortPath
+    DE->>AasRepo: Validate submodel belongs to shell
+
+    alt Submodel not referenced by shell
+        DE-->>Client: 404 Not Found
+    else Submodel is valid for shell
+      DE->>SubRepo: GET /submodels/{submodelIdentifier}/submodel-elements/{idShortPath}?level=&extent=
+      SubRepo-->>DE: Resolved submodel element
+      DE->>Plugin: POST /data/{submodelIdentifier}
+      Plugin-->>DE: Scoped live semantic values
+      DE-->>Client: 200 OK – SubmodelElement
+    end
+```
+
+### Sample Response
+
+> **Note**
+> Example payloads for non-success responses (`400`, `404`, `500`, etc.) are available in the **Swagger UI** under the corresponding endpoint's **Responses** section.
+
+<details>
+<summary><strong>Expand sample response (200 OK)</strong></summary>
+
+```json
+{
+  "idShort": "ManufacturerName",
+  "modelType": "Property",
+  "valueType": "xs:string",
+  "value": "MM Software"
+}
+```
+
+</details>
+
+---
+
+### Get Submodel Element Attachment by AAS ID
+
+- **Method:** `GET`
+- **Route:** `/shells/{aasIdentifier}/submodels/{submodelIdentifier}/submodel-elements/{idShortPath}/attachment`
+- **Route parameters:**
+  - `aasIdentifier` *(string, required)* – The Asset Administration Shell’s unique id (UTF8-BASE64-URL-encoded).
+  - `submodelIdentifier` *(string, required)* – The Submodel’s unique id (UTF8-BASE64-URL-encoded).
+  - `idShortPath` *(string, required)* – IdShort path to the target submodel element.
+- **Request body:** None
+
+- **Responses:**
+  - `200 OK` – Returns the file attachment.
+  - `400 Bad Request` – Invalid route parameters.
+  - `404 Not Found` – The shell, submodel, or file element was not found.
+  - `500 Internal Server Error` – Unexpected server error.
+
+#### Flow Diagram - Get a File Attachment through an AAS
+
+```mermaid
+sequenceDiagram
+    actor Client as AAS Viewer / Client
+    participant DE as Data Engine
+    participant SubmodelRepo as Submodel Repository flow
+    participant ExternalFile as External File URL
+
+    Client->>DE: GET /shells/{aasIdentifier}/submodels/{submodelIdentifier}/submodel-elements/{idShortPath}/attachment
+    DE->>SubmodelRepo: Resolve File element at {idShortPath}
+    SubmodelRepo-->>DE: File element with external Value URL
+    DE->>DE: Validate absolute HTTP/HTTPS file URL
+    DE->>ExternalFile: GET file URL
+    ExternalFile-->>DE: File content
+    DE-->>Client: 200 OK - file attachment
+```
+
+### Downstream Endpoints Used
+
+- **Plugin Service**
+  - `GET /metadata/shells` – to fetch paginated shell metadata for the list request.
+  - `GET /metadata/shells/{encodedAasIdentifier}` – to fetch shell metadata for a single shell by ID.
+- **AAS Template Repository**
+  - `GET /shells/{encodedTemplateId}` – to fetch the Shell template.
+- **Submodel Repository**
+  - `GET /submodels/{submodelIdentifier}` – used by the superpath submodel endpoint.
+  - `GET /submodels/{submodelIdentifier}/submodel-elements` – used by the superpath submodel-elements endpoint.
+  - `GET /submodels/{submodelIdentifier}/submodel-elements/{idShortPath}` – used by the superpath single submodel-element endpoint.
+- **Plugin Service**
+  - `POST /data/{submodelIdentifier}` – invoked by DataEngine during submodel/submodel-element resolution to retrieve live semantic values.
+
+> **Note**
+> The attachment superpath route placeholder is documented above, but the corresponding DataEngine controller route is not yet exposed in this codebase version.
+
+---
 
 ### Template Requirements
 
@@ -293,11 +674,5 @@ runtime-specific data (asset information and submodel contents) comes from the P
   - Correct semantic IDs for cross-linking.
 - DataEngine then uses these to build a full runtime AAS by combining:
   - Populated submodels that were filled using Plugin data.
-
-### Template Repository Endpoints Used
-
-DataEngine typically uses endpoints:
-
-- `GET /shells/{templateAasId}` – to get the template shell.
 
 ---
