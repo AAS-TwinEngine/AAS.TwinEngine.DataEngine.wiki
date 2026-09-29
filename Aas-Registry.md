@@ -76,7 +76,7 @@ sequenceDiagram
       "assetType": null,
       "endpoints": [
         {
-          "interface": "AAS-3.0",
+          "interface": "AAS-3.1",
           "protocolInformation": {
             "href": "http://localhost:8080/shells/aHR0cHM6Ly9tbS1zb2Z0d2FyZS5jb20vaWRzL2Fhcy8wMDAtMDAx",
             "endpointProtocol": "http",
@@ -273,7 +273,7 @@ sequenceDiagram
       "assetType": "ElectronicDevice",
       "endpoints": [
         {
-          "interface": "AAS-3.0",
+          "interface": "AAS-3.1",
           "protocolInformation": {
             "href": "http://localhost:8080/shells/aHR0cHM6Ly9tbS1zb2Z0d2FyZS5jb20vaWRzL2Fhcy8wMDAtMDAy",
             "endpointProtocol": "http",
