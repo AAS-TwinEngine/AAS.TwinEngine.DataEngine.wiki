@@ -14,7 +14,7 @@ A **Blob** is a **SubmodelElement** used to carry embedded binary or textual con
 DataEngine applies the following handling rules for Blob elements:
 - A one-to-one mapping is maintained between a **semanticId** and the embedded payload.
 - The **semanticId** is extracted from the template during submodel or submodel element requests.
-- DataEngine requests the Blob payload from the Plugin.
+- DataEngine requests the Blob payload from the Plugin only when the template value is empty or missing.
 - The Plugin returns a base64-encoded payload mapped to the **semanticId**.
 - The **contentType** is *template-driven*.
 - DataEngine injects the returned payload into the **value** field without altering the element structure.
@@ -69,6 +69,10 @@ DataEngine applies the following handling rules for Blob elements:
   "value": "iVBORw0KGgoAAAANSUhEUgAA..."
 }
 ```
+
+## Template value resolution
+
+If the template Blob already contains a non-empty value, DataEngine returns it and does not request it from the Plugin. An empty or missing value is requested from the Plugin as usual.
 
 ## Constraints and behavior
 - Each Blob **semanticId** must resolve to at most one payload. 

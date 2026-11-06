@@ -38,7 +38,7 @@ DataEngine applies the following handling rules for Entity elements:
 - DataEngine treats the Entity as a branch node in the semantic tree.
 - All child elements inside **statements** are:
   - Parsed recursively
-  - Requested from the Plugin using their own **semanticIds**
+  - Requested from the Plugin using their own **semanticIds** only for unresolved values, following their element type's template value resolution rules
   - Populated using existing SubmodelElement handling rules
 - Nested Entities are processed recursively.
 
@@ -46,7 +46,7 @@ DataEngine applies the following handling rules for Entity elements:
 For **SelfManagedEntity**, DataEngine performs additional identity resolution.
 
 **Global Asset ID:**
-- If the template contains **globalAssetId**:
+- If the template contains **globalAssetId** without a valid value:
   - DataEngine generates an additional leaf semantic node: `<EntitySemanticId>_globalAssetId`
   - This **semanticId** is sent to the Plugin.
   - The returned value is injected into **globalAssetId**.
@@ -54,8 +54,8 @@ For **SelfManagedEntity**, DataEngine performs additional identity resolution.
 **Specific Asset IDs:**
 - If the template defines **specificAssetIds**:
   - Each **SpecificAssetId** must include its own **semanticId**
-  - DataEngine extracts **semanticIds** from each SpecificAssetId
-  - Each is treated as a leaf node
+  - DataEngine extracts **semanticIds** only from SpecificAssetIds without valid template values
+  - Each unresolved identifier is treated as a leaf node and requested from the Plugin; existing template values are preserved
   - Plugin values are injected into the **value** field of the corresponding SpecificAssetId
   - The structure, names, and references of SpecificAssetIds are always template-defined and authoritative.
 
@@ -160,6 +160,12 @@ A simplified, readable **SelfManagedEntity** template:
   ]
 }
 ```
+
+## Template value resolution
+
+- For a SelfManagedEntity, `globalAssetId` and each specific asset id that already has a value in the template are kept and are not requested from the Plugin.
+- Statements follow the template value resolution rules of their own element types.
+- If nothing in the entity is left unresolved, no Plugin request is made for it.
 
 ## Constraints and behavior
 - The template is authoritative:

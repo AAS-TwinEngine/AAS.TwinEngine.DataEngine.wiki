@@ -251,6 +251,8 @@ Returns asset metadata associated with a given shell, using a base64-encoded she
 **Summary:**
 Queries AAS submodel data for the given submodel identifier using a JSON Schema filter. The `submodelId` is base64-decoded internally before executing the query.
 
+**Note:** The schema only contains semantic IDs whose value is not already present in the submodel template. If every value is present in the template, DataEngine does not call the plugin. See *Template value resolution* in the Feature Overview.
+
 ### 3.2 Query Submodel Data in Batch
 
 - **Method:** `POST`

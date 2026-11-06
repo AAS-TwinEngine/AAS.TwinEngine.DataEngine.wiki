@@ -52,11 +52,11 @@ cd example
 docker compose up -d
 ```
 
-This starts the example template repository and the AAS/Submodel registries defined in `example/docker-compose.yml`.
+This starts the example template repository and the AAS/Submodel registries defined in `examples/AAS.TwinEngine.Minimal/docker-compose.yml`.
 
 If you change ports:
-- Adjust the port mappings in `example/docker-compose.yml`.
-- Update the same ports in `example/nginx/default.conf.template` and any related environment variables in the compose file.
+- Adjust the port mappings in `examples/AAS.TwinEngine.Minimal/docker-compose.yml`.
+- Update the same ports in `shared/nginx/default.conf.template` and any related environment variables in the compose file.
 
 **Option B – Use your own template service**
 

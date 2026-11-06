@@ -16,7 +16,7 @@ DataEngine applies the following handling rules for Range elements:
   - `<semanticId>_min`
   - `<semanticId>_max`
 - The suffix separator and naming convention are configurable.
-- DataEngine requests both derived semantic IDs from the Plugin.
+- DataEngine requests only the derived semantic IDs for bounds without valid template values; bounds already populated in the template are preserved.
 - The Plugin returns one value per derived semantic ID.
 - DataEngine maps the returned values back to the **min** and **max** fields of the Range element.
 - Both values are validated against the declared **valueType**.
@@ -68,6 +68,14 @@ DataEngine maps the resolved values back into the Range element.
 	"max": "36.4"
 }
 ```
+
+## Template value resolution
+
+Each bound is evaluated on its own:
+- A bound (`min` or `max`) that already has a valid value in the template is kept and is not requested from the Plugin.
+- Only the missing bounds are requested (`<semanticId>_min` and/or `<semanticId>_max`) and combined with the template value in the response.
+- If both bounds are present in the template, no Plugin request is made for the Range.
+- A value counts as present unless it is `null`, empty, whitespace-only or the text `null` (any casing). Values such as `0` are valid.
 
 ## Constraints and behavior
 

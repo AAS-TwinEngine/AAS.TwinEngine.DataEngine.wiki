@@ -6,7 +6,7 @@
 
     - Templates define the structure of the submodel: idShorts, semanticIds, element hierarchy, and SubmodelElement types.
 
-    - Templates intentionally contain no realtime values.
+    - Templates usually contain no realtime values. Fixed values that are present are reused (see Template value resolution).
 
     - DataEngine guarantees that the returned submodel always conforms to the original template structure.
 
@@ -38,6 +38,20 @@
 
 DataEngine never accesses plugin databases directly and remains fully decoupled from plugin storage implementations.
 
+
+*   ### Template value resolution
+
+    Values that are already present in the submodel template are used as-is and are not requested from a Plugin.
+
+    -   A value is unresolved if it is `null`, empty, whitespace-only or the text `null` (any casing). `0` and `false` are valid values.
+
+    -   Only unresolved values are included in the schema sent to the Plugin. If everything is resolved from the template, no Plugin call is made.
+
+    -   Elements are resolved individually: for a `SubmodelElementCollection` a template value is combined with Plugin values for the other elements; for `Range`, `MultiLanguageProperty` and reference elements each bound, language or key is evaluated on its own.
+
+    -   A collection or list that occurs several times in the template (several instances with the same semanticId) must have a value for every mandatory element (`One` or `OneToMany` cardinality) in every instance. Otherwise the request fails with a template error. DataEngine does not merge or match such instances with Plugin entries.
+
+    -   The response schema is unchanged. Placeholder lists and an on/off switch are not configurable.
 
 *   ### IDTA-aligned endpoints
 

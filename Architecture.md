@@ -37,11 +37,11 @@ DataEngine’s HTTP endpoints are designed to follow the **IDTA / AAS specificat
 2. **Template retrieval**
    - DataEngine resolves which **template AAS / submodel** must be used.
    - It calls the **template AAS environment / template submodel repository** to fetch the **template submodel**.
-   - This template contains **semantic IDs** but **no values**.
+   - This template contains **semantic IDs** and may contain **fixed values** that DataEngine preserves.
 
 3. **JSON Schema request to Plugin**
-   - DataEngine builds a **JSON Schema** representing the semantic IDs and expected structure.
-   - It sends a request to the **Plugin API** containing:
+   - DataEngine builds a **JSON Schema** representing only unresolved values, their semantic IDs, and expected structure.
+   - If unresolved values remain, it sends a request to the **Plugin API** containing:
      - Which **submodel / submodel elements** it needs.
      - The **semantic IDs** and structure as JSON Schema.
 

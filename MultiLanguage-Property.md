@@ -15,7 +15,7 @@ DataEngine applies the following handling rules for MultiLanguageProperty elemen
 - The set of supported languages is derived from the template's **value** array.
 - For each language entry, DataEngine derives a language-specific semantic ID using a configurable separator:
   - `<semanticId>_<languageCode>` (for example, `_de`, `_en`)
-- DataEngine requests values for all derived semantic IDs from the Plugin.
+- DataEngine requests only the derived semantic IDs for language entries without valid template texts; existing template texts are preserved.
 - The Plugin returns one value per language-specific semantic ID.
 - DataEngine reassembles the returned values into the **value** array as **LangString** objects.
 - DataEngine does not infer additional languages or modify the language set defined in the template.
@@ -68,6 +68,13 @@ DataEngine maps the resolved values back into the language-specific structure de
 }
 
 ```
+
+## Template value resolution
+
+Each language entry is evaluated on its own:
+- A language that already has a text in the template is kept and is not requested from the Plugin.
+- Languages without a text (missing, empty, whitespace-only or the text `null` in any casing) are requested and combined with the template texts in the response.
+- If every language has a text in the template, no Plugin request is made for the MultiLanguageProperty.
 
 ## Constraints and behavior
 - Each language entry must resolve to at most one value.

@@ -22,7 +22,7 @@ DataEngine applies the following handling rules for Property elements:
 
 - The semanticId is extracted from the template during submodel or submodel element requests.
 
-- DataEngine requests the value for the semanticId from the Plugin, Dataengine will also pass expedted valueType to Plugin.
+- Only when the template has no valid value, DataEngine requests the value for the semanticId from the Plugin and passes the expected valueType to the Plugin.
 
 - The Plugin returns a scalar value mapped to the semanticId.
 
@@ -78,6 +78,10 @@ DataEngine injects the resolved value into the Property while preserving all ori
 	"value": "230.0"
 }
 ```
+
+## Template value resolution
+
+If the template already contains a value for the Property, DataEngine returns that value and does not request it from the Plugin. A value counts as present unless it is `null`, empty, whitespace-only or the text `null` (any casing). Values such as `0` and `false` are valid. When no valid value is present, the normal Plugin flow applies unchanged.
 
 ### Constraints and behavior
 

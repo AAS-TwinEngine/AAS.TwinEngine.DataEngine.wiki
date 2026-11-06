@@ -15,7 +15,7 @@ A **File** is a **SubmodelElement** used to reference external file-based conten
 DataEngine applies the following handling rules for File elements:
 - A one-to-one mapping is maintained between a **semanticId** and a file reference.
 - The **semanticId** is extracted from the template during submodel or submodel element requests.
-- DataEngine requests a file reference for the **semanticId** from the Plugin.
+- DataEngine requests a file reference for the **semanticId** from the Plugin only when the template has no valid value.
 - The Plugin returns a resolvable URI or path mapped to the **semanticId**.
 - The **mimeType** remains template-driven and is not overridden by the Plugin.
 - The returned URI is injected into the File element without altering its structure.
@@ -73,6 +73,10 @@ DataEngine injects the resolved URI into the File element while preserving all o
   "value": "https://cdn.example.com/manuals/device-1234.pdf"
 }
 ```
+
+## Template value resolution
+
+If the template File already contains a valid path or URL, DataEngine returns it and does not request it from the Plugin. A value counts as present unless it is `null`, empty, whitespace-only or the text `null` (any casing).
 
 ## Constraints and behavior
 - Each File **semanticId** must resolve to at most one file reference.

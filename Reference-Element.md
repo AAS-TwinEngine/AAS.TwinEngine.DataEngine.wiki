@@ -27,7 +27,7 @@ DataEngine applies the following handling rules for ReferenceElement elements:
 - DataEngine never adds, removes, reorders, or changes key types.
 - For dynamic population, DataEngine uses **semanticId expansion** per reference key:
   - For each key in a ModelReference, a derived semantic ID is generated using: `<BaseSemanticId>_<KeyType>[_<Index>]`
-  - These derived semantic IDs are requested from the Plugin.
+  - Only derived semantic IDs for keys without valid template values are requested from the Plugin; existing template key values are preserved.
   - Returned values are mapped back to the corresponding keys while preserving order.
   - If a derived semantic ID is missing, DataEngine falls back to the template value.
 
@@ -117,6 +117,14 @@ DataEngine maps the resolved values back into the ModelReference while preservin
   }
 }
 ```
+
+## Template value resolution
+
+For a ModelReference, each key is evaluated on its own:
+- A key that already has a value in the template is kept and is not requested from the Plugin.
+- Only keys without a value (empty, whitespace-only or the text `null` in any casing) are requested and combined with the template keys in the response.
+- If all keys have a value in the template, no Plugin request is made for the element.
+- ExternalReference values are never requested and are unchanged.
 
 ## Constraints and behavior
 - Only **ModelReference** values are dynamically populated.
